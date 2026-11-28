@@ -22,11 +22,14 @@ import { ManagePackDialog } from './components/ManagePackDialog';
 import { VolumeControl } from './components/VolumeControl';
 import { MultiplayerLobby } from './components/multiplayer/MultiplayerLobby';
 import { MultiplayerRoomView } from './components/multiplayer/MultiplayerRoomView';
+import { BUILTIN_PACK_COUNTS, CATEGORIES } from './data/categories';
 import {
-  CATEGORIES,
-  EXTRA_AUTOCOMPLETE_SONGS,
-  TRACK_CATALOG,
-} from './data/catalog';
+  getCachedCatalogTracks,
+  loadAllCatalogTracks,
+  loadBuiltinPacksForIds,
+  loadExtraAutocompleteSongs,
+  scheduleIdleCatalogPreload,
+} from './data/catalogClient';
 import { AudioEngine } from './services/audioEngine';
 import {
   cleanTrackTitle,
@@ -58,6 +61,13 @@ import type {
   RoomTrackInput,
 } from './types/multiplayer';
 import { dedupeTracksByTitleAndArtist, evaluateGuess } from './utils/matching';
+import {
+  formatPackSelectionName,
+  isBuiltinPackId,
+  normalizePackIds,
+  serializePackSelectionKey,
+  togglePackInSelection,
+} from './utils/packSelection';
 
 function shuffleIds(tracks: CatalogTrack[]): number[] {
   const ids = tracks.map((t) => t.id);
@@ -74,11 +84,35 @@ function getActiveCustomTracks(custom: CustomPlaylist): CatalogTrack[] {
   return active.length > 0 ? active : custom.tracks;
 }
 
-function getPool(packId: string, customPlaylists: CustomPlaylist[]): CatalogTrack[] {
-  if (packId === 'all-india') return TRACK_CATALOG;
-  const custom = customPlaylists.find((p) => p.id === packId);
-  if (custom) return getActiveCustomTracks(custom);
-  return TRACK_CATALOG.filter((t) => t.category === packId);
+function getPool(
+  packIdsOrId: string | string[],
+  customPlaylists: CustomPlaylist[],
+  catalogTracks: CatalogTrack[],
+): CatalogTrack[] {
+  const packIds = normalizePackIds(packIdsOrId);
+  if (packIds.includes('all-india')) return catalogTracks;
+
+  const selectedBuiltins = new Set(packIds.filter((id) => isBuiltinPackId(id)));
+  const selectedCustoms = packIds.filter(
+    (id) => !isBuiltinPackId(id) && id !== 'all-india',
+  );
+
+  let combined: CatalogTrack[] = [];
+  for (const cid of selectedCustoms) {
+    const custom = customPlaylists.find((p) => p.id === cid);
+    if (!custom) continue;
+    combined = dedupeTracksByTitleAndArtist(combined, getActiveCustomTracks(custom)).combined;
+  }
+
+  if (selectedBuiltins.size > 0) {
+    const builtinPool = catalogTracks.filter((t) => selectedBuiltins.has(t.category));
+    combined =
+      combined.length === 0
+        ? builtinPool
+        : dedupeTracksByTitleAndArtist(combined, builtinPool).combined;
+  }
+
+  return combined;
 }
 
 const SOURCE_SHORT_TAG: Record<PlaylistSource, string> = {
@@ -128,13 +162,15 @@ export function App() {
     return [];
   });
 
-  const [category, setCategory] = useState<string>('all-india');
+  const [selectedPackIds, setSelectedPackIds] = useState<string[]>(['all-india']);
+  const [mixMode, setMixMode] = useState<boolean>(false);
+  const [loadedCatalog, setLoadedCatalog] = useState<CatalogTrack[]>(() =>
+    getCachedCatalogTracks(),
+  );
+  const [extraSongs, setExtraSongs] = useState<SearchSuggestion[]>([]);
   const [roundNumber, setRoundNumber] = useState(1);
   const queuesRef = useRef<Record<string, number[]>>({});
-  const [currentTrack, setCurrentTrack] = useState<CatalogTrack>(() => {
-    const pool = TRACK_CATALOG;
-    return pool[Math.floor(Math.random() * pool.length)];
-  });
+  const [currentTrack, setCurrentTrack] = useState<CatalogTrack | null>(null);
 
   const [resolvedPreview, setResolvedPreview] =
     useState<ResolvedTrackPreview | null>(null);
@@ -328,43 +364,34 @@ export function App() {
     };
   }, [getMpClient, initialRoomParam, mpEngine, savedMpSession]);
 
-  const categoryCounts = useMemo(() => {
-    const counts: Record<CategoryId, number> = {
-      'all-india': TRACK_CATALOG.length,
-      'old-is-gold': 0,
-      'bollywood-classics': 0,
-      'modern-bollywood': 0,
-      'desi-pop': 0,
-      punjabi: 0,
-      'dhh-indie': 0,
-    };
-    for (const track of TRACK_CATALOG) {
-      counts[track.category] += 1;
-    }
-    return counts;
-  }, []);
+  const categoryCounts = BUILTIN_PACK_COUNTS;
 
   const searchCatalog = useMemo(() => {
     const customTracks = customPlaylists.flatMap((p) => p.tracks);
-    if (customTracks.length === 0) return TRACK_CATALOG;
+    if (customTracks.length === 0) return loadedCatalog;
     const seen = new Set<number>();
     const merged: CatalogTrack[] = [];
-    for (const t of [...customTracks, ...TRACK_CATALOG]) {
+    for (const t of [...customTracks, ...loadedCatalog]) {
       if (seen.has(t.id)) continue;
       seen.add(t.id);
       merged.push(t);
     }
     return merged;
-  }, [customPlaylists]);
+  }, [customPlaylists, loadedCatalog]);
 
   const drawNextTrack = useCallback(
     (
-      targetPackId: string,
+      targetPackIds: string | string[],
       playlistsList: CustomPlaylist[],
+      catalogTracks: CatalogTrack[],
       excludeId?: number,
-    ): CatalogTrack => {
-      const pool = getPool(targetPackId, playlistsList);
-      let queue = queuesRef.current[targetPackId];
+    ): CatalogTrack | null => {
+      const pool = getPool(targetPackIds, playlistsList, catalogTracks);
+      if (pool.length === 0) return null;
+      const key = serializePackSelectionKey(
+        Array.isArray(targetPackIds) ? targetPackIds : [targetPackIds],
+      );
+      let queue = queuesRef.current[key];
       if (!queue || queue.length === 0) {
         queue = shuffleIds(pool);
         if (queue.length > 1 && queue[0] === excludeId) {
@@ -373,22 +400,50 @@ export function App() {
       }
 
       const [nextId, ...rest] = queue;
-      queuesRef.current[targetPackId] = rest;
+      queuesRef.current[key] = rest;
       return pool.find((t) => t.id === nextId) ?? pool[0];
     },
     [],
   );
 
+  // Lazy-load split catalog packs cleanly (eager in Solo mode, idle preload in Multiplayer)
+  useEffect(() => {
+    let cancelled = false;
+    if (appMode === 'solo') {
+      void Promise.all([loadAllCatalogTracks(), loadExtraAutocompleteSongs()]).then(
+        ([allTracks, extras]) => {
+          if (cancelled) return;
+          setLoadedCatalog(allTracks);
+          setExtraSongs(extras);
+          setCurrentTrack((prev) => prev ?? drawNextTrack(['all-india'], [], allTracks));
+        },
+      );
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const cancelPreload = scheduleIdleCatalogPreload((allTracks) => {
+      if (!cancelled) setLoadedCatalog(allTracks);
+    });
+    return () => {
+      cancelled = true;
+      cancelPreload();
+    };
+  }, [appMode, drawNextTrack]);
+
   // Load preview audio whenever currentTrack changes
   useEffect(() => {
+    if (!currentTrack) return;
+    const trackSnapshot = currentTrack;
     const controller = new AbortController();
     engineRef.current?.stop();
 
     async function fetchAndDecode() {
       try {
         const resolved = await resolveTrackPreview(
-          currentTrack.id,
-          `${currentTrack.title} ${currentTrack.artistName}`,
+          trackSnapshot.id,
+          `${trackSnapshot.title} ${trackSnapshot.artistName}`,
           controller.signal,
         );
         if (controller.signal.aborted) return;
@@ -405,21 +460,23 @@ export function App() {
         setPhase('playing');
       } catch (err) {
         if (controller.signal.aborted) return;
-        const pool = getPool(category, customPlaylists);
+        const pool = getPool(selectedPackIds, customPlaylists, loadedCatalog);
         if (
-          currentTrack.id < 0 &&
+          trackSnapshot.id < 0 &&
           pool.length > 1 &&
           autoSkipStreakRef.current < 3
         ) {
           autoSkipStreakRef.current += 1;
           setImportNotice(
-            `Skipped unavailable preview: "${currentTrack.title}"`,
+            `Skipped unavailable preview: "${trackSnapshot.title}"`,
           );
           const nextTrack = drawNextTrack(
-            category,
+            selectedPackIds,
             customPlaylists,
-            currentTrack.id,
+            loadedCatalog,
+            trackSnapshot.id,
           );
+          if (!nextTrack) return;
           setIsPlaying(false);
           setElapsedSec(0);
           setGuesses([]);
@@ -528,7 +585,7 @@ export function App() {
   }, []);
 
   const handleSelectGuess = (suggestion: SearchSuggestion) => {
-    if (phase !== 'playing') return;
+    if (phase !== 'playing' || !currentTrack) return;
     engineRef.current?.stop();
     setIsPlaying(false);
     setElapsedSec(0);
@@ -579,7 +636,7 @@ export function App() {
   };
 
   const handleSkip = useCallback(() => {
-    if (phase !== 'playing') return;
+    if (phase !== 'playing' || !currentTrack) return;
     engineRef.current?.stop();
     setIsPlaying(false);
     setElapsedSec(0);
@@ -604,10 +661,10 @@ export function App() {
       setLiveAnnouncement(`Skipped. Unlocked ${nextSec} seconds.`);
       playForStep(nextStep);
     }
-  }, [attemptIndex, currentTrack.artistName, currentTrack.title, finishRound, guesses, phase, playForStep]);
+  }, [attemptIndex, currentTrack, finishRound, guesses, phase, playForStep]);
 
   const handleGiveUp = useCallback(() => {
-    if (phase !== 'playing') return;
+    if (phase !== 'playing' || !currentTrack) return;
     engineRef.current?.stop();
     setIsPlaying(false);
     setElapsedSec(0);
@@ -615,21 +672,53 @@ export function App() {
       `Track revealed: ${currentTrack.title} by ${currentTrack.artistName}.`,
     );
     finishRound(false, guesses.length);
-  }, [currentTrack.artistName, currentTrack.title, finishRound, guesses.length, phase]);
+  }, [currentTrack, finishRound, guesses.length, phase]);
 
-  const handlePackChange = (nextPackId: string, playlistsOverride?: CustomPlaylist[]) => {
+  const applyPackSelection = async (
+    nextPackIds: string[],
+    playlistsOverride?: CustomPlaylist[],
+    closeSidebar = true,
+  ) => {
     const activePlaylists = playlistsOverride ?? customPlaylists;
-    setMobileSidebarOpen(false);
-    setCategory(nextPackId);
+    const normalized = normalizePackIds(nextPackIds);
+    if (closeSidebar) {
+      setMobileSidebarOpen(false);
+    }
+    setSelectedPackIds(normalized);
     setRoundNumber(1);
-    const nextTrack = drawNextTrack(nextPackId, activePlaylists);
-    startTrack(nextTrack);
+
+    await loadBuiltinPacksForIds(normalized);
+    const latestCatalog = getCachedCatalogTracks();
+    if (latestCatalog.length > 0) {
+      setLoadedCatalog(latestCatalog);
+    }
+    const poolCatalog = latestCatalog.length > 0 ? latestCatalog : loadedCatalog;
+    const nextTrack = drawNextTrack(normalized, activePlaylists, poolCatalog);
+    if (nextTrack) {
+      startTrack(nextTrack);
+    }
+  };
+
+  const handleSidebarPackClick = (packId: string) => {
+    if (mixMode) {
+      const nextPackIds = togglePackInSelection(selectedPackIds, packId);
+      void applyPackSelection(nextPackIds, undefined, false);
+      return;
+    }
+    void applyPackSelection([packId], undefined, true);
   };
 
   const handleNextSong = () => {
     setRoundNumber((prev) => prev + 1);
-    const nextTrack = drawNextTrack(category, customPlaylists, currentTrack.id);
-    startTrack(nextTrack);
+    const nextTrack = drawNextTrack(
+      selectedPackIds,
+      customPlaylists,
+      loadedCatalog,
+      currentTrack?.id,
+    );
+    if (nextTrack) {
+      startTrack(nextTrack);
+    }
   };
 
   const handleResetCurrentRound = () => {
@@ -653,7 +742,7 @@ export function App() {
       setImportNotice(
         `Created "${playlist.name}" with ${playlist.tracks.length} tracks.`,
       );
-      handlePackChange(playlist.id, nextList);
+      void applyPackSelection([playlist.id], nextList);
       return;
     }
 
@@ -676,14 +765,14 @@ export function App() {
       };
     });
 
-    delete queuesRef.current[mergeIntoId];
+    queuesRef.current = {};
     setCustomPlaylists(nextList);
     setImportNotice(
       addedCount > 0
         ? `Added ${addedCount} new songs into "${mergedPackName}" (${totalCount} total).`
         : `All songs from that link were already inside "${mergedPackName}".`,
     );
-    handlePackChange(mergeIntoId, nextList);
+    void applyPackSelection([mergeIntoId], nextList);
   };
 
   const handleDeleteCustomPlaylist = (
@@ -693,12 +782,16 @@ export function App() {
     e.stopPropagation();
     const nextList = customPlaylists.filter((p) => p.id !== playlistId);
     setCustomPlaylists(nextList);
-    delete queuesRef.current[playlistId];
+    queuesRef.current = {};
     if (managePackId === playlistId) {
       setManagePackId(null);
     }
-    if (category === playlistId) {
-      handlePackChange('all-india', nextList);
+    if (selectedPackIds.includes(playlistId)) {
+      const remaining = selectedPackIds.filter((id) => id !== playlistId);
+      void applyPackSelection(
+        remaining.length > 0 ? remaining : ['all-india'],
+        nextList,
+      );
     }
   };
 
@@ -712,7 +805,7 @@ export function App() {
     const nextList = customPlaylists.map((p) =>
       p.id === updated.id ? updated : p,
     );
-    delete queuesRef.current[updated.id];
+    queuesRef.current = {};
     setCustomPlaylists(nextList);
 
     const activePool = getActiveCustomTracks(updated);
@@ -723,11 +816,15 @@ export function App() {
         : `Saved "${updated.name}" (${activePool.length} active tracks).`,
     );
 
-    if (category === updated.id) {
-      const stillPlayable = activePool.some((t) => t.id === currentTrack.id);
+    if (selectedPackIds.includes(updated.id)) {
+      const mergedPool = getPool(selectedPackIds, nextList, loadedCatalog);
+      const stillPlayable =
+        currentTrack !== null && mergedPool.some((t) => t.id === currentTrack.id);
       if (!stillPlayable) {
-        const nextTrack = drawNextTrack(updated.id, nextList);
-        startTrack(nextTrack);
+        const nextTrack = drawNextTrack(selectedPackIds, nextList, loadedCatalog);
+        if (nextTrack) {
+          startTrack(nextTrack);
+        }
       }
     }
   };
@@ -825,26 +922,50 @@ export function App() {
     }
   };
 
-  const activeCustom = customPlaylists.find((p) => p.id === category);
-  const activeBuiltIn = CATEGORIES.find((c) => c.id === category);
-  const activePackName = activeCustom?.name ?? activeBuiltIn?.name ?? 'All India Mix';
-  const activeCount = activeCustom
-    ? getActiveCustomTracks(activeCustom).length
-    : categoryCounts[(activeBuiltIn?.id ?? 'all-india') as CategoryId];
-  const activePackDesc = activeCustom
-    ? `${SOURCE_LABEL[activeCustom.source]} · ${activeCount}${
-        activeCount < activeCustom.tracks.length
-          ? `/${activeCustom.tracks.length}`
-          : ''
-      } playable songs`
-    : activeBuiltIn?.tagline ?? '';
+  const isMultiPack = selectedPackIds.length > 1;
+  const activeCustom = !isMultiPack
+    ? customPlaylists.find((p) => p.id === selectedPackIds[0])
+    : undefined;
+  const activeBuiltIn = !isMultiPack
+    ? CATEGORIES.find((c) => c.id === selectedPackIds[0])
+    : undefined;
+  const activePackName = isMultiPack
+    ? formatPackSelectionName(selectedPackIds, CATEGORIES, customPlaylists)
+    : activeCustom?.name ?? activeBuiltIn?.name ?? 'All India Mix';
+
+  const activeCount = useMemo(() => {
+    if (selectedPackIds.includes('all-india')) {
+      return categoryCounts['all-india'];
+    }
+    if (isMultiPack) {
+      const livePool = getPool(selectedPackIds, customPlaylists, loadedCatalog);
+      if (livePool.length > 0) return livePool.length;
+    }
+    if (activeCustom) return getActiveCustomTracks(activeCustom).length;
+    if (activeBuiltIn) return categoryCounts[activeBuiltIn.id];
+    return selectedPackIds.reduce((sum, id) => {
+      const c = customPlaylists.find((p) => p.id === id);
+      if (c) return sum + getActiveCustomTracks(c).length;
+      return sum + (categoryCounts[id as CategoryId] ?? 0);
+    }, 0);
+  }, [activeBuiltIn, activeCustom, categoryCounts, customPlaylists, isMultiPack, loadedCatalog, selectedPackIds]);
+
+  const activePackDesc = isMultiPack
+    ? `Mixed ${selectedPackIds.length} packs: ${formatPackSelectionName(selectedPackIds, CATEGORIES, customPlaylists, selectedPackIds.length)}`
+    : activeCustom
+      ? `${SOURCE_LABEL[activeCustom.source]} · ${activeCount}${
+          activeCount < activeCustom.tracks.length
+            ? `/${activeCustom.tracks.length}`
+            : ''
+        } playable songs`
+      : activeBuiltIn?.tagline ?? '';
 
   const displayTitle = resolvedPreview
     ? cleanTrackTitle(resolvedPreview.trackName)
-    : currentTrack.title;
-  const displayArtist = resolvedPreview?.artistName ?? currentTrack.artistName;
-  const displayAlbum = resolvedPreview?.albumName ?? currentTrack.albumName;
-  const displayArt = resolvedPreview?.artworkUrl || currentTrack.artworkUrl;
+    : currentTrack?.title ?? '';
+  const displayArtist = resolvedPreview?.artistName ?? currentTrack?.artistName ?? '';
+  const displayAlbum = resolvedPreview?.albumName ?? currentTrack?.albumName ?? '';
+  const displayArt = resolvedPreview?.artworkUrl || currentTrack?.artworkUrl || '';
   const earnedPoints =
     phase === 'won' ? STEP_POINTS[guesses.length - 1] ?? 250 : 0;
 
@@ -963,7 +1084,7 @@ export function App() {
 
               <nav className="flex flex-col gap-1" aria-label="Imported Playlists">
                 {customPlaylists.map((pl) => {
-                  const isActive = category === pl.id;
+                  const isActive = selectedPackIds.includes(pl.id);
                   return (
                     <div
                       key={pl.id}
@@ -977,7 +1098,7 @@ export function App() {
                         type="button"
                         aria-pressed={isActive}
                         title={`${pl.name} (${pl.tracks.length} tracks)`}
-                        onClick={() => handlePackChange(pl.id)}
+                        onClick={() => handleSidebarPackClick(pl.id)}
                         className="sidebar-cat-btn flex-1 min-w-0 text-left px-3 py-2 flex items-center gap-2.5 cursor-pointer"
                       >
                         <div
@@ -987,7 +1108,11 @@ export function App() {
                               : 'bg-white/[0.04] text-slate-400 border border-white/[0.06] group-hover:text-white'
                           }`}
                         >
-                          {SOURCE_SHORT_TAG[pl.source]}
+                          {mixMode && isActive ? (
+                            <Check size={14} aria-hidden="true" />
+                          ) : (
+                            SOURCE_SHORT_TAG[pl.source]
+                          )}
                         </div>
                         <div className="sidebar-collapsible-text truncate">
                           <div
@@ -1054,18 +1179,28 @@ export function App() {
 
           {/* Built-In Categories Section */}
           <div>
-            <div className="sidebar-collapsible-text flex items-center justify-between px-1.5 mb-2">
+            <div className="sidebar-collapsible-text flex items-center justify-between px-1.5 mb-2 gap-1">
               <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-slate-500">
                 Categories
               </span>
-              <span className="text-[10px] font-mono text-slate-600">
-                {CATEGORIES.length} PACKS
-              </span>
+              <button
+                type="button"
+                aria-pressed={mixMode}
+                onClick={() => setMixMode((prev) => !prev)}
+                title="Toggle multi-pack mixing (combine 2 or more packs together)"
+                className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold uppercase tracking-wider border transition cursor-pointer ${
+                  mixMode || isMultiPack
+                    ? 'bg-cyanNeon-500/20 border-cyanNeon-400/50 text-cyanNeon-300'
+                    : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white hover:border-white/25'
+                }`}
+              >
+                {mixMode ? 'Mixing ✓' : '+ Mix'}
+              </button>
             </div>
 
             <nav className="flex flex-col gap-1" aria-label="Music Categories">
               {CATEGORIES.map((cat) => {
-                const isActive = cat.id === category;
+                const isActive = selectedPackIds.includes(cat.id);
                 const count = categoryCounts[cat.id];
                 return (
                   <button
@@ -1073,7 +1208,7 @@ export function App() {
                     type="button"
                     aria-pressed={isActive}
                     title={`${cat.name} (${count} tracks)`}
-                    onClick={() => handlePackChange(cat.id)}
+                    onClick={() => handleSidebarPackClick(cat.id)}
                     className={`sidebar-cat-btn w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between gap-2 group relative cursor-pointer ${
                       isActive
                         ? 'bg-cyanNeon-500/[0.12] border border-cyanNeon-400/40 text-white shadow-[inset_0_0_20px_rgba(6,182,212,0.1)]'
@@ -1088,7 +1223,18 @@ export function App() {
                             : 'bg-white/[0.04] text-slate-400 border border-white/[0.06] group-hover:text-white group-hover:border-white/15'
                         }`}
                       >
-                        {cat.shortTag}
+                        {mixMode && cat.id !== 'all-india' ? (
+                          isActive ? (
+                            <Check size={14} aria-hidden="true" />
+                          ) : (
+                            <span
+                              className="w-3 h-3 rounded border border-slate-500"
+                              aria-hidden="true"
+                            />
+                          )
+                        ) : (
+                          cat.shortTag
+                        )}
                       </div>
                       <div className="sidebar-collapsible-text truncate">
                         <div
@@ -1124,6 +1270,18 @@ export function App() {
             <p className="text-[11px] text-slate-400 leading-relaxed">
               {activePackDesc}
             </p>
+            {isMultiPack && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMixMode(false);
+                  void applyPackSelection(['all-india']);
+                }}
+                className="mt-2 w-full py-1.5 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-semibold text-slate-200 inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+              >
+                Clear Mix (Play All India)
+              </button>
+            )}
             {activeCustom && (
               <button
                 type="button"
@@ -1376,8 +1534,9 @@ export function App() {
 
             <GuessInput
               catalog={searchCatalog}
-              extras={EXTRA_AUTOCOMPLETE_SONGS}
-              activeCategory={category}
+              extras={extraSongs}
+              activeCategory={selectedPackIds[0] ?? 'all-india'}
+              activeCategories={selectedPackIds.filter((id) => isBuiltinPackId(id))}
               disabled={phase !== 'playing'}
               inputRef={searchInputRef}
               onSelectGuess={handleSelectGuess}

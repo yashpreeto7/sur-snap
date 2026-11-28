@@ -18,13 +18,21 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { CATEGORIES, TRACK_CATALOG } from '../../data/catalog';
+import { BUILTIN_PACK_COUNTS, CATEGORIES } from '../../data/categories';
+import {
+  getCachedCatalogTracks,
+  loadBuiltinPacksForIds,
+  scheduleIdleCatalogPreload,
+} from '../../data/catalogClient';
+import { collectRoomCustomTracks, normalizePackIds } from '../../utils/packSelection';
+import { PackMultiPicker } from './PackMultiPicker';
 import { AudioEngine } from '../../services/audioEngine';
 import type { GuessFeedbackEvent } from '../../services/multiplayerClient';
 import {
   ATTEMPT_DURATIONS,
   MAX_PREVIEW_SECONDS,
   getSnippetStartOffset,
+  type CatalogTrack,
   type CustomPlaylist,
   type SearchSuggestion,
 } from '../../types/game';
@@ -226,6 +234,27 @@ export function MultiplayerRoomView({
     [room.players, myPlayerId],
   );
   const isHost = Boolean(myPlayer?.isHost);
+  const roomPackIds = useMemo(
+    () => normalizePackIds(room.packIds?.length ? room.packIds : [room.packId]),
+    [room.packId, room.packIds],
+  );
+  const [localCatalog, setLocalCatalog] = useState<CatalogTrack[]>(() =>
+    getCachedCatalogTracks(),
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadBuiltinPacksForIds(roomPackIds).then(() => {
+      if (!cancelled) {
+        setLocalCatalog(getCachedCatalogTracks());
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [roomPackIds]);
+
+  useEffect(() => scheduleIdleCatalogPreload(setLocalCatalog), []);
   const sortedPlayers = useMemo(
     () => [...room.players].sort((a, b) => b.score - a.score),
     [room.players],
@@ -400,27 +429,14 @@ export function MultiplayerRoomView({
     );
   };
 
-  const handleLobbyPackChange = (nextPackId: string) => {
-    const custom = customPlaylists.find((p) => p.id === nextPackId);
-    const builtIn = CATEGORIES.find((c) => c.id === nextPackId);
-    const customTracks = custom
-      ? custom.tracks
-          .filter((t) => !(custom.disabledIds ?? []).includes(t.id))
-          .map((t) => ({
-            id: t.id,
-            title: t.title,
-            trackName: t.trackName,
-            artistName: t.artistName,
-            albumName: t.albumName,
-            artworkUrl: t.artworkUrl,
-          }))
-      : undefined;
-
+  const handleLobbyPackChange = (nextPackIds: string[], nextPackName: string) => {
+    const customTracks = collectRoomCustomTracks(nextPackIds, customPlaylists);
     onUpdateSettings(
       {
         mode: room.mode,
-        packId: nextPackId,
-        packName: custom?.name ?? builtIn?.name ?? room.packName,
+        packId: nextPackIds.length === 1 ? nextPackIds[0] : 'mix',
+        packIds: nextPackIds,
+        packName: nextPackName,
         roundCount: room.roundCount,
         stepTimerSec: room.stepTimerSec,
         buzzTimeSec: room.buzzTimeSec,
@@ -556,135 +572,126 @@ export function MultiplayerRoomView({
               </div>
 
               {isHost ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 rounded-xl bg-[#090B11] border border-white/[0.08] p-4">
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="lobby-mode" className="text-[11px] font-semibold text-slate-300">
-                      Mode
-                    </label>
-                    <select
-                      id="lobby-mode"
-                      value={room.mode}
-                      onChange={(e) =>
-                        onUpdateSettings({
-                          mode: e.target.value as RoomMode,
-                          packId: room.packId,
-                          packName: room.packName,
-                          roundCount: room.roundCount,
-                          stepTimerSec: room.stepTimerSec,
-                          buzzTimeSec: room.buzzTimeSec,
-                        })
-                      }
-                      className="px-3 py-2 rounded-lg bg-[#131722] border border-white/10 text-xs text-white"
-                    >
-                      <option value="classic-sync">Classic Sync</option>
-                      <option value="speed-race">Speed Race</option>
-                      <option value="buzz-in">Buzz-In</option>
-                    </select>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="lobby-pack" className="text-[11px] font-semibold text-slate-300">
-                      Pack
-                    </label>
-                    <select
-                      id="lobby-pack"
-                      value={room.packId}
-                      onChange={(e) => handleLobbyPackChange(e.target.value)}
-                      className="px-3 py-2 rounded-lg bg-[#131722] border border-white/10 text-xs text-white"
-                    >
-                      {CATEGORIES.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                      {customPlaylists.map((pl) => (
-                        <option key={pl.id} value={pl.id}>
-                          {pl.name} ({pl.tracks.length})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="lobby-rounds" className="text-[11px] font-semibold text-slate-300">
-                      Rounds
-                    </label>
-                    <select
-                      id="lobby-rounds"
-                      value={room.roundCount}
-                      onChange={(e) =>
-                        onUpdateSettings({
-                          mode: room.mode,
-                          packId: room.packId,
-                          packName: room.packName,
-                          roundCount: Number(e.target.value),
-                          stepTimerSec: room.stepTimerSec,
-                          buzzTimeSec: room.buzzTimeSec,
-                        })
-                      }
-                      className="px-3 py-2 rounded-lg bg-[#131722] border border-white/10 text-xs text-white"
-                    >
-                      <option value={5}>5 Rounds</option>
-                      <option value={10}>10 Rounds</option>
-                      <option value={15}>15 Rounds</option>
-                    </select>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="lobby-step-timer" className="text-[11px] font-semibold text-slate-300">
-                      {room.mode === 'speed-race' ? 'Round Timer' : 'Skip Timer'}
-                    </label>
-                    <select
-                      id="lobby-step-timer"
-                      value={room.stepTimerSec}
-                      onChange={(e) =>
-                        onUpdateSettings({
-                          mode: room.mode,
-                          packId: room.packId,
-                          packName: room.packName,
-                          roundCount: room.roundCount,
-                          stepTimerSec: Number(e.target.value),
-                          buzzTimeSec: room.buzzTimeSec,
-                        })
-                      }
-                      className="px-3 py-2 rounded-lg bg-[#131722] border border-white/10 text-xs text-white"
-                    >
-                      {STEP_TIMER_PRESETS.map((sec) => (
-                        <option key={sec} value={sec}>
-                          {sec === 0 ? 'Vote Only (∞)' : `${sec}s`}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {room.mode === 'buzz-in' && (
+                <div className="flex flex-col gap-3 rounded-xl bg-[#090B11] border border-white/[0.08] p-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div className="flex flex-col gap-1.5">
-                      <label htmlFor="lobby-buzz-time" className="text-[11px] font-semibold text-slate-300">
-                        Buzz Time
+                      <label htmlFor="lobby-mode" className="text-[11px] font-semibold text-slate-300">
+                        Mode
                       </label>
                       <select
-                        id="lobby-buzz-time"
-                        value={room.buzzTimeSec}
+                        id="lobby-mode"
+                        value={room.mode}
                         onChange={(e) =>
                           onUpdateSettings({
-                            mode: room.mode,
+                            mode: e.target.value as RoomMode,
                             packId: room.packId,
+                            packIds: roomPackIds,
                             packName: room.packName,
                             roundCount: room.roundCount,
                             stepTimerSec: room.stepTimerSec,
-                            buzzTimeSec: Number(e.target.value),
+                            buzzTimeSec: room.buzzTimeSec,
                           })
                         }
                         className="px-3 py-2 rounded-lg bg-[#131722] border border-white/10 text-xs text-white"
                       >
-                        {BUZZ_TIME_PRESETS.map((sec) => (
+                        <option value="classic-sync">Classic Sync</option>
+                        <option value="speed-race">Speed Race</option>
+                        <option value="buzz-in">Buzz-In</option>
+                      </select>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="lobby-rounds" className="text-[11px] font-semibold text-slate-300">
+                        Rounds
+                      </label>
+                      <select
+                        id="lobby-rounds"
+                        value={room.roundCount}
+                        onChange={(e) =>
+                          onUpdateSettings({
+                            mode: room.mode,
+                            packId: room.packId,
+                            packIds: roomPackIds,
+                            packName: room.packName,
+                            roundCount: Number(e.target.value),
+                            stepTimerSec: room.stepTimerSec,
+                            buzzTimeSec: room.buzzTimeSec,
+                          })
+                        }
+                        className="px-3 py-2 rounded-lg bg-[#131722] border border-white/10 text-xs text-white"
+                      >
+                        <option value={5}>5 Rounds</option>
+                        <option value={10}>10 Rounds</option>
+                        <option value={15}>15 Rounds</option>
+                      </select>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="lobby-step-timer" className="text-[11px] font-semibold text-slate-300">
+                        {room.mode === 'speed-race' ? 'Round Timer' : 'Skip Timer'}
+                      </label>
+                      <select
+                        id="lobby-step-timer"
+                        value={room.stepTimerSec}
+                        onChange={(e) =>
+                          onUpdateSettings({
+                            mode: room.mode,
+                            packId: room.packId,
+                            packIds: roomPackIds,
+                            packName: room.packName,
+                            roundCount: room.roundCount,
+                            stepTimerSec: Number(e.target.value),
+                            buzzTimeSec: room.buzzTimeSec,
+                          })
+                        }
+                        className="px-3 py-2 rounded-lg bg-[#131722] border border-white/10 text-xs text-white"
+                      >
+                        {STEP_TIMER_PRESETS.map((sec) => (
                           <option key={sec} value={sec}>
-                            {sec}s
+                            {sec === 0 ? 'Vote Only (∞)' : `${sec}s`}
                           </option>
                         ))}
                       </select>
                     </div>
-                  )}
+
+                    {room.mode === 'buzz-in' && (
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor="lobby-buzz-time" className="text-[11px] font-semibold text-slate-300">
+                          Buzz Time
+                        </label>
+                        <select
+                          id="lobby-buzz-time"
+                          value={room.buzzTimeSec}
+                          onChange={(e) =>
+                            onUpdateSettings({
+                              mode: room.mode,
+                              packId: room.packId,
+                              packIds: roomPackIds,
+                              packName: room.packName,
+                              roundCount: room.roundCount,
+                              stepTimerSec: room.stepTimerSec,
+                              buzzTimeSec: Number(e.target.value),
+                            })
+                          }
+                          className="px-3 py-2 rounded-lg bg-[#131722] border border-white/10 text-xs text-white"
+                        >
+                          {BUZZ_TIME_PRESETS.map((sec) => (
+                            <option key={sec} value={sec}>
+                              {sec}s
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  <PackMultiPicker
+                    categories={CATEGORIES}
+                    packCounts={BUILTIN_PACK_COUNTS}
+                    customPlaylists={customPlaylists}
+                    selectedPackIds={roomPackIds}
+                    onChange={handleLobbyPackChange}
+                  />
                 </div>
               ) : (
                 <div className="rounded-xl bg-[#090B11] border border-white/[0.08] p-4 flex flex-wrap gap-4 text-xs text-slate-300">
@@ -1009,8 +1016,13 @@ export function MultiplayerRoomView({
 
               {/* Guess Bar */}
               <GuessInput
-                catalog={TRACK_CATALOG}
-                activeCategory={room.packId.startsWith('custom:') ? 'all-india' : room.packId}
+                catalog={localCatalog}
+                activeCategory={
+                  roomPackIds[0]?.startsWith('custom:')
+                    ? 'all-india'
+                    : roomPackIds[0] ?? 'all-india'
+                }
+                activeCategories={roomPackIds.filter((id) => !id.startsWith('custom:'))}
                 roomCode={room.code}
                 disabled={!canCurrentPlayerGuess}
                 inputRef={guessInputRef}

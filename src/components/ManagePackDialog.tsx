@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   CheckSquare,
+  Download,
   ListMusic,
   Music,
   Search,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { CatalogTrack, CustomPlaylist } from '../types/game';
 import { normalizeText } from '../utils/matching';
+import { downloadPackBackup } from '../utils/packBackup';
 
 interface ManagePackDialogProps {
   pack: CustomPlaylist;
@@ -380,20 +382,39 @@ export function ManagePackDialog({
           )}
 
           {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-1 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 shrink-0">
             <button
               type="button"
-              onClick={() => dialogRef.current?.close()}
-              className="px-4 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 text-xs sm:text-sm font-semibold cursor-pointer"
+              onClick={() =>
+                downloadPackBackup({
+                  ...pack,
+                  name: packName.trim() || pack.name,
+                  tracks,
+                  disabledIds: [...disabledSet],
+                })
+              }
+              title="Download a .json backup to share or restore on another device"
+              className="px-3.5 py-2.5 rounded-xl bg-white/[0.05] hover:bg-cyanNeon-500/15 border border-white/10 hover:border-cyanNeon-400/40 text-slate-200 hover:text-cyanNeon-200 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
             >
-              Cancel
+              <Download size={14} aria-hidden="true" />
+              <span>Export .json</span>
             </button>
-            <button
-              type="submit"
-              className="px-5 py-2.5 rounded-xl bg-cyanNeon-500 hover:bg-cyanNeon-400 text-[#031419] font-bold text-xs sm:text-sm transition cursor-pointer"
-            >
-              Save Changes
-            </button>
+
+            <div className="flex items-center gap-2.5 ml-auto">
+              <button
+                type="button"
+                onClick={() => dialogRef.current?.close()}
+                className="px-4 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 text-xs sm:text-sm font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-xl bg-cyanNeon-500 hover:bg-cyanNeon-400 text-[#031419] font-bold text-xs sm:text-sm transition cursor-pointer"
+              >
+                Save Changes
+              </button>
+            </div>
           </div>
         </form>
       </div>

@@ -17,6 +17,7 @@ import {
   type ServerWsMessage,
 } from '../../src/types/multiplayer.ts';
 import { evaluateGuess } from '../../src/utils/matching.ts';
+import { normalizePackIds } from '../../src/utils/packSelection.ts';
 import {
   resolveNextRoundTrack,
   sanitizeCustomTracks,
@@ -53,6 +54,7 @@ export interface InternalRoom {
   code: string;
   mode: RoomMode;
   packId: string;
+  packIds: string[];
   packName: string;
   roundCount: number;
   stepTimerSec: number;
@@ -136,6 +138,7 @@ function buildPublicState(room: InternalRoom, now: number): PublicRoomState {
     code: room.code,
     mode: room.mode,
     packId: room.packId,
+    packIds: room.packIds,
     packName: room.packName,
     roundCount: room.roundCount,
     stepTimerSec: room.stepTimerSec,
@@ -191,6 +194,8 @@ export class RoomManager {
       code: room.code,
       hostName: host?.name ?? 'Host',
       mode: room.mode,
+      packId: room.packId,
+      packIds: room.packIds,
       packName: room.packName,
       roundCount: room.roundCount,
       stepTimerSec: room.stepTimerSec,
@@ -303,7 +308,12 @@ export class RoomManager {
     const token = randomBytes(16).toString('hex');
     const now = this.nowFn();
     const sanitizedCustom = sanitizeCustomTracks(customTracks);
-    const packId = typeof settings.packId === 'string' && settings.packId ? settings.packId : 'all-india';
+    const rawPackIds =
+      Array.isArray(settings.packIds) && settings.packIds.length > 0
+        ? settings.packIds
+        : [typeof settings.packId === 'string' && settings.packId ? settings.packId : 'all-india'];
+    const packIds = normalizePackIds(rawPackIds);
+    const packId = packIds.length === 1 ? packIds[0] : 'mix';
     const packName =
       typeof settings.packName === 'string' && settings.packName.trim()
         ? settings.packName.trim().slice(0, 80)
@@ -316,6 +326,7 @@ export class RoomManager {
       code,
       mode: normalizeMode(settings.mode),
       packId,
+      packIds,
       packName,
       roundCount: clampRoundCount(settings.roundCount),
       stepTimerSec,
@@ -481,7 +492,13 @@ export class RoomManager {
     if (!room) return;
 
     room.mode = normalizeMode(settings.mode);
-    room.packId = typeof settings.packId === 'string' && settings.packId ? settings.packId : room.packId;
+    if (Array.isArray(settings.packIds) && settings.packIds.length > 0) {
+      room.packIds = normalizePackIds(settings.packIds);
+      room.packId = room.packIds.length === 1 ? room.packIds[0] : 'mix';
+    } else if (typeof settings.packId === 'string' && settings.packId) {
+      room.packIds = normalizePackIds([settings.packId]);
+      room.packId = room.packIds[0];
+    }
     room.packName =
       typeof settings.packName === 'string' && settings.packName.trim()
         ? settings.packName.trim().slice(0, 80)
@@ -525,9 +542,9 @@ export class RoomManager {
     room.notice = null;
     room.currentRound = 0;
 
-    const availableCustomCount = room.packId.startsWith('custom:')
-      ? room.customTracks.length
-      : room.roundCount;
+    const hasBuiltinPack = room.packIds.some((id) => !id.startsWith('custom:'));
+    const onlyCustom = room.packIds.length > 0 && !hasBuiltinPack;
+    const availableCustomCount = onlyCustom ? room.customTracks.length : room.roundCount;
     room.totalRounds = Math.max(1, Math.min(room.roundCount, availableCustomCount || room.roundCount));
 
     await this.beginRound(room, 0);
@@ -948,7 +965,7 @@ export class RoomManager {
 
     this.broadcastRoom(room);
 
-    const resolved = await this.trackResolver(room.packId, room.customTracks, room.usedTrackKeys);
+    const resolved = await this.trackResolver(room.packIds, room.customTracks, room.usedTrackKeys);
     if (!this.rooms.has(room.code) || room.roundGeneration !== gen) return;
 
     if (!resolved) {

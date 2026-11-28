@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link2, Loader2, Sparkles, X } from 'lucide-react';
+import { Link2, Loader2, Sparkles, Upload, X } from 'lucide-react';
 import {
   importAndResolvePlaylist,
   type ImportProgress,
 } from '../services/playlistImportClient';
 import type { CustomPlaylist } from '../types/game';
+import { parsePackBackupJson } from '../utils/packBackup';
 
 interface ImportPlaylistDialogProps {
   open: boolean;
@@ -26,6 +27,7 @@ export function ImportPlaylistDialog({
   const targetSelectId = useId();
   const nameInputId = useId();
   const abortRef = useRef<AbortController | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [url, setUrl] = useState('');
   const [customName, setCustomName] = useState('');
@@ -128,6 +130,28 @@ export function ImportPlaylistDialog({
       setProgress(null);
       setError(
         err instanceof Error ? err.message : 'Unable to import playlist.',
+      );
+    }
+  };
+
+  const handleBackupFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || isImporting) return;
+
+    setError(null);
+    const mergeIntoId = resolvedTarget === '__new__' ? null : resolvedTarget;
+    try {
+      const text = await file.text();
+      const restored = parsePackBackupJson(text, mergeIntoId ? undefined : customName);
+      setUrl('');
+      setCustomName('');
+      setSelectedTarget('__new__');
+      onImported(restored, mergeIntoId);
+      dialogRef.current?.close();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not read pack backup file.',
       );
     }
   };
@@ -289,23 +313,47 @@ export function ImportPlaylistDialog({
             </p>
           )}
 
-          <div className="flex items-center justify-end gap-2.5 pt-1">
+          <div className="flex flex-col gap-2.5 pt-1">
             {isImporting ? (
-              <button
-                type="button"
-                onClick={handleCancelImport}
-                className="px-4 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 text-xs sm:text-sm font-semibold cursor-pointer"
-              >
-                Cancel
-              </button>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleCancelImport}
+                  className="px-4 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 text-xs sm:text-sm font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
             ) : (
-              <button
-                type="submit"
-                className="w-full py-2.5 rounded-xl bg-cyanNeon-500 hover:bg-cyanNeon-400 text-[#031419] font-bold text-sm transition flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Sparkles size={15} aria-hidden="true" />
-                <span>{targetPack ? 'Merge & Play' : 'Import & Play'}</span>
-              </button>
+              <>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-cyanNeon-500 hover:bg-cyanNeon-400 text-[#031419] font-bold text-sm transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Sparkles size={15} aria-hidden="true" />
+                  <span>{targetPack ? 'Merge & Play' : 'Import & Play'}</span>
+                </button>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={(e) => void handleBackupFileSelected(e)}
+                  className="visually-hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] text-slate-300 hover:text-cyanNeon-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  <Upload size={13} aria-hidden="true" />
+                  <span>
+                    {targetPack
+                      ? 'Or Merge From Backup File (.json)'
+                      : 'Or Restore From Backup File (.json)'}
+                  </span>
+                </button>
+              </>
             )}
           </div>
         </form>

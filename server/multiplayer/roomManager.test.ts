@@ -379,3 +379,50 @@ test('getRoomInvitePreview returns host name and room metadata without leaking t
 
   manager.destroyRoom(room.code);
 });
+
+test('Multi-pack room selection persists packIds across create, lobby update, and resolver calls', async () => {
+  const resolverCalls: Array<string | string[]> = [];
+  const trackingResolver: RoomTrackResolver = async (packIds) => {
+    resolverCalls.push(packIds);
+    return {
+      previewUrl: 'https://audio-ssl.itunes.apple.com/fake-mix.m4a',
+      track: {
+        id: 555,
+        title: 'Tauba Tauba',
+        trackName: 'Tauba Tauba',
+        artistName: 'Karan Aujla',
+        albumName: 'Bad Newz',
+        artworkUrl: 'https://example.com/tauba.jpg',
+      },
+    };
+  };
+
+  const { manager } = createHarness(trackingResolver);
+  const room = manager.createRoom('host-1', 'Yash', {
+    mode: 'classic-sync',
+    packId: 'mix',
+    packIds: ['desi-pop', 'punjabi'],
+    packName: 'Desi Pop & Viral + Punjabi Bangers',
+    roundCount: 5,
+  });
+  assert.ok(room);
+  assert.deepEqual(room.packIds, ['desi-pop', 'punjabi']);
+  assert.equal(room.packId, 'mix');
+
+  manager.updateSettings('host-1', {
+    mode: 'buzz-in',
+    packId: 'mix',
+    packIds: ['desi-pop', 'punjabi', 'dhh-indie'],
+    packName: 'Desi Pop & Viral + Punjabi Bangers +1 more',
+    roundCount: 10,
+  });
+
+  const updated = manager.getPublicRoomState(room.code);
+  assert.deepEqual(updated?.packIds, ['desi-pop', 'punjabi', 'dhh-indie']);
+  assert.equal(manager.getRoomInvitePreview(room.code)?.packIds.length, 3);
+
+  await manager.startMatch('host-1');
+  assert.deepEqual(resolverCalls[0], ['desi-pop', 'punjabi', 'dhh-indie']);
+
+  manager.destroyRoom(room.code);
+});

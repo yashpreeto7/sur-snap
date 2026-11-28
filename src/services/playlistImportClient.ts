@@ -1,4 +1,4 @@
-import { TRACK_CATALOG } from '../data/catalog.ts';
+import { loadAllCatalogTracks } from '../data/catalogClient.ts';
 import type { CatalogTrack, CustomPlaylist, PlaylistSource } from '../types/game.ts';
 import { artistsOverlap, isSameTrack, normalizeText } from '../utils/matching.ts';
 import { cleanTrackTitle } from './itunes.ts';
@@ -40,16 +40,19 @@ export interface ImportProgress {
   total: number;
 }
 
-function findLocalCatalogMatch(raw: ImportedRawTrack): CatalogTrack | null {
+function findLocalCatalogMatch(
+  raw: ImportedRawTrack,
+  catalog: readonly CatalogTrack[],
+): CatalogTrack | null {
   if (raw.itunesId) {
-    const byId = TRACK_CATALOG.find((t) => t.id === raw.itunesId);
+    const byId = catalog.find((t) => t.id === raw.itunesId);
     if (byId) return byId;
   }
 
   const normTitle = normalizeText(cleanTrackTitle(raw.title));
   if (!normTitle) return null;
 
-  for (const t of TRACK_CATALOG) {
+  for (const t of catalog) {
     const catTitle = normalizeText(t.title);
     if (catTitle === normTitle) {
       if (
@@ -62,7 +65,7 @@ function findLocalCatalogMatch(raw: ImportedRawTrack): CatalogTrack | null {
     }
   }
 
-  for (const t of TRACK_CATALOG) {
+  for (const t of catalog) {
     const catTitle = normalizeText(t.title);
     if (normTitle.length >= 6 && catTitle.includes(normTitle)) {
       if (raw.artist && artistsOverlap(raw.artist, t.artistName)) {
@@ -186,9 +189,11 @@ export async function importAndResolvePlaylist(
     resolvedTracks.push(track);
   };
 
+  const localCatalog = await loadAllCatalogTracks().catch(() => [] as CatalogTrack[]);
+
   // 1. Instant local catalog matching
   for (const raw of rawTracks) {
-    const local = findLocalCatalogMatch(raw);
+    const local = findLocalCatalogMatch(raw, localCatalog);
     if (local) {
       pushResolved(local);
     } else {

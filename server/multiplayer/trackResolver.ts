@@ -1,4 +1,4 @@
-import { EXTRA_AUTOCOMPLETE_SONGS, TRACK_CATALOG } from '../../src/data/catalog.ts';
+import { EXTRA_AUTOCOMPLETE_SONGS, getBuiltinTracksForPackIds, TRACK_CATALOG } from './catalogStore.ts';
 import { cleanTrackTitle, resolveTrackPreview } from '../../src/services/itunes.ts';
 import type { SearchSuggestion } from '../../src/types/game.ts';
 import {
@@ -6,7 +6,8 @@ import {
   type RevealedTrackInfo,
   type RoomTrackInput,
 } from '../../src/types/multiplayer.ts';
-import { normalizeText } from '../../src/utils/matching.ts';
+import { isSameTrack, normalizeText } from '../../src/utils/matching.ts';
+import { isBuiltinPackId, normalizePackIds } from '../../src/utils/packSelection.ts';
 
 export interface ResolvedRoundTrack {
   previewUrl: string;
@@ -14,7 +15,7 @@ export interface ResolvedRoundTrack {
 }
 
 export type RoomTrackResolver = (
-  packId: string,
+  packIds: string | string[],
   customPool: RoomTrackInput[],
   usedTrackKeys: Set<string>,
 ) => Promise<ResolvedRoundTrack | null>;
@@ -46,13 +47,34 @@ export function sanitizeCustomTracks(raw?: RoomTrackInput[]): RoomTrackInput[] {
   return cleaned;
 }
 
-function getPoolForPack(packId: string, customPool: RoomTrackInput[]): RoomTrackInput[] {
-  if (packId.startsWith('custom:')) {
-    if (customPool.length > 0) return customPool;
+function getPoolForPack(
+  packIdsOrId: string | string[],
+  customPool: RoomTrackInput[],
+): RoomTrackInput[] {
+  const packIds = normalizePackIds(packIdsOrId);
+  if (packIds.includes('all-india')) {
+    return TRACK_CATALOG;
   }
-  if (packId === 'all-india') return TRACK_CATALOG;
-  const matched = TRACK_CATALOG.filter((track) => track.category === packId);
-  return matched.length > 0 ? matched : TRACK_CATALOG;
+
+  const wantsCustom = packIds.some((id) => id.startsWith('custom:'));
+  const builtinIds = packIds.filter((id) => isBuiltinPackId(id));
+  const builtinPool = builtinIds.length > 0 ? getBuiltinTracksForPackIds(builtinIds) : [];
+
+  if (wantsCustom && customPool.length > 0 && builtinPool.length === 0) {
+    return customPool;
+  }
+
+  if (wantsCustom && customPool.length > 0 && builtinPool.length > 0) {
+    const merged: RoomTrackInput[] = [...customPool];
+    for (const track of builtinPool) {
+      if (!merged.some((existing) => isSameTrack(existing, track))) {
+        merged.push(track);
+      }
+    }
+    return merged;
+  }
+
+  return builtinPool.length > 0 ? builtinPool : TRACK_CATALOG;
 }
 
 function getTrackKey(track: Pick<RoomTrackInput, 'id' | 'title' | 'artistName'>): string {
@@ -68,11 +90,11 @@ function shuffleInPlace<T>(items: T[]): T[] {
 }
 
 export async function resolveNextRoundTrack(
-  packId: string,
+  packIdsOrId: string | string[],
   customPool: RoomTrackInput[],
   usedTrackKeys: Set<string>,
 ): Promise<ResolvedRoundTrack | null> {
-  const fullPool = getPoolForPack(packId, customPool);
+  const fullPool = getPoolForPack(packIdsOrId, customPool);
   if (fullPool.length === 0) return null;
 
   const freshPool = fullPool.filter((track) => !usedTrackKeys.has(getTrackKey(track)));

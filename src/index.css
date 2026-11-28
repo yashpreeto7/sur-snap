@@ -275,3 +275,82 @@ input[type="range"].sursnap-slider::-moz-range-thumb {
   border-radius: var(--slider-thumb-radius);
   background: var(--slider-thumb-color);
 }
+
+/* Custom Accessible Checkbox for Multi-Pack Selection */
+:root {
+  --sursnap-icon-check: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='20 6 9 17 4 12'></polyline></svg>");
+  --sursnap-icon-dash: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><line x1='5' y1='12' x2='19' y2='12'></line></svg>");
+}
+
+.sursnap-checkbox {
+  --checkbox-size: 1.125rem;
+  --checkbox-icon-size: 0.72rem;
+
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+  inline-size: var(--checkbox-size);
+  aspect-ratio: 1;
+  margin: 0;
+  border-radius: 0.35rem;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  background-color: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.sursnap-checkbox::before {
+  content: "";
+  inline-size: var(--checkbox-icon-size);
+  aspect-ratio: 1;
+  background-color: #041318;
+  mask: var(--checkbox-icon) no-repeat center / contain;
+  scale: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sursnap-checkbox::before {
+    transition: scale 140ms ease;
+  }
+}
+
+.sursnap-checkbox:checked {
+  --checkbox-icon: var(--sursnap-icon-check);
+  border-color: #22d3ee;
+  background-color: #22d3ee;
+}
+
+.sursnap-checkbox:indeterminate {
+  --checkbox-icon: var(--sursnap-icon-dash);
+  border-color: #22d3ee;
+  background-color: #22d3ee;
+}
+
+.sursnap-checkbox:is(:checked, :indeterminate)::before {
+  scale: 1;
+}
+
+@media (forced-colors: active) {
+  .sursnap-checkbox::before {
+    background-color: CanvasText;
+  }
+}
+
+.sursnap-checkbox:focus-visible {
+  outline: 2px solid #22d3ee;
+  outline-offset: 2px;
+}
+
+.sursnap-checkbox:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.pack-pill-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 44px;
+  cursor: pointer;
+}

@@ -8,6 +8,7 @@ interface GuessInputProps {
   catalog: CatalogTrack[];
   extras?: SearchSuggestion[];
   activeCategory: string;
+  activeCategories?: string[];
   roomCode?: string;
   placeholder?: string;
   disabled: boolean;
@@ -21,6 +22,7 @@ export function GuessInput({
   catalog,
   extras = [],
   activeCategory,
+  activeCategories,
   roomCode,
   placeholder = 'Search song title or artist...',
   disabled,
@@ -45,12 +47,15 @@ export function GuessInput({
       return { localMatches: [] as SearchSuggestion[], totalLocalCount: 0 };
     }
 
+    const activeSet = new Set(
+      (activeCategories && activeCategories.length > 0 ? activeCategories : [activeCategory]).filter(Boolean),
+    );
     const orderedCatalog =
-      activeCategory === 'all-india'
+      activeSet.has('all-india') || activeSet.size === 0
         ? catalog
         : [
-            ...catalog.filter((t) => t.category === activeCategory),
-            ...catalog.filter((t) => t.category !== activeCategory),
+            ...catalog.filter((t) => activeSet.has(t.category)),
+            ...catalog.filter((t) => !activeSet.has(t.category)),
           ];
 
     const allLocal: SearchSuggestion[] = [
@@ -74,7 +79,7 @@ export function GuessInput({
       localMatches: filtered.slice(0, MAX_SUGGESTIONS),
       totalLocalCount: filtered.length,
     };
-  }, [activeCategory, catalog, extras, query]);
+  }, [activeCategories, activeCategory, catalog, extras, query]);
 
   useEffect(() => {
     const trimmed = query.trim();

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Crown, Headphones, PlusCircle, Radio, Sparkles, Users, Zap } from 'lucide-react';
-import { CATEGORIES } from '../../data/catalog';
+import { BUILTIN_PACK_COUNTS, CATEGORIES } from '../../data/categories';
 import type { CustomPlaylist } from '../../types/game';
 import {
   BUZZ_TIME_PRESETS,
@@ -10,6 +10,8 @@ import {
   type RoomSettingsInput,
   type RoomTrackInput,
 } from '../../types/multiplayer';
+import { collectRoomCustomTracks, formatPackSelectionName } from '../../utils/packSelection';
+import { PackMultiPicker } from './PackMultiPicker';
 
 interface MultiplayerLobbyProps {
   customPlaylists: CustomPlaylist[];
@@ -54,20 +56,6 @@ const MODE_OPTIONS: Array<{
 
 const ROUND_OPTIONS = [5, 10, 15] as const;
 
-function getActiveCustomTracks(custom: CustomPlaylist): RoomTrackInput[] {
-  const disabled = new Set(custom.disabledIds ?? []);
-  const active = custom.tracks.filter((t) => !disabled.has(t.id));
-  const chosen = active.length > 0 ? active : custom.tracks;
-  return chosen.map((t) => ({
-    id: t.id,
-    title: t.title,
-    trackName: t.trackName,
-    artistName: t.artistName,
-    albumName: t.albumName,
-    artworkUrl: t.artworkUrl,
-  }));
-}
-
 export function MultiplayerLobby({
   customPlaylists,
   initialCode = '',
@@ -81,7 +69,6 @@ export function MultiplayerLobby({
   const nicknameId = useId();
   const nicknameHelpId = useId();
   const nicknameErrId = useId();
-  const packSelectId = useId();
   const roomCodeId = useId();
   const roomCodeErrId = useId();
   const createHeadingId = useId();
@@ -95,7 +82,7 @@ export function MultiplayerLobby({
   const [joinCode, setJoinCode] = useState(initialCode.toUpperCase());
   const [joinCodeError, setJoinCodeError] = useState<string | null>(null);
   const [mode, setMode] = useState<RoomMode>('classic-sync');
-  const [packId, setPackId] = useState<string>('all-india');
+  const [packIds, setPackIds] = useState<string[]>(['all-india']);
   const [roundCount, setRoundCount] = useState<number>(10);
   const [stepTimerSec, setStepTimerSec] = useState<number>(60);
   const [buzzTimeSec, setBuzzTimeSec] = useState<number>(40);
@@ -168,16 +155,16 @@ export function MultiplayerLobby({
       return;
     }
 
-    const custom = customPlaylists.find((p) => p.id === packId);
-    const builtIn = CATEGORIES.find((c) => c.id === packId);
-    const packName = custom?.name ?? builtIn?.name ?? 'All India Mix';
-    const customTracks = custom ? getActiveCustomTracks(custom) : undefined;
+    const packName = formatPackSelectionName(packIds, CATEGORIES, customPlaylists);
+    const customTracks = collectRoomCustomTracks(packIds, customPlaylists);
+    const primaryPackId = packIds.length === 1 ? packIds[0] : 'mix';
 
     onCreateRoom(
       nickname.trim(),
       {
         mode,
-        packId,
+        packId: primaryPackId,
+        packIds,
         packName,
         roundCount,
         stepTimerSec,
@@ -512,38 +499,13 @@ export function MultiplayerLobby({
 
           {/* Song Pack Select */}
           <div className="grid grid-cols-1 sm:grid-cols-[1.4fr_1fr] gap-4 items-start">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor={packSelectId} className="text-xs font-semibold text-slate-200">
-                Song Pack
-              </label>
-              <select
-                id={packSelectId}
-                name="packId"
-                value={packId}
-                onChange={(e) => setPackId(e.target.value)}
-                className="w-full px-3 py-2.5 min-h-[44px] rounded-xl bg-[#090B11] border border-white/[0.12] focus:border-cyanNeon-400/70 text-sm text-white"
-              >
-                <optgroup label="Curated Indian Packs">
-                  {CATEGORIES.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </optgroup>
-                {customPlaylists.length > 0 && (
-                  <optgroup label="Your Imported Playlists (Synced to Room)">
-                    {customPlaylists.map((pl) => {
-                      const activeCount = getActiveCustomTracks(pl).length;
-                      return (
-                        <option key={pl.id} value={pl.id}>
-                          {pl.name} ({activeCount} tracks)
-                        </option>
-                      );
-                    })}
-                  </optgroup>
-                )}
-              </select>
-            </div>
+            <PackMultiPicker
+              categories={CATEGORIES}
+              packCounts={BUILTIN_PACK_COUNTS}
+              customPlaylists={customPlaylists}
+              selectedPackIds={packIds}
+              onChange={(nextIds) => setPackIds(nextIds)}
+            />
 
             {/* Rounds Radio Fieldset */}
             <fieldset className="flex flex-col gap-1.5">

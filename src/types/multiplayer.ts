@@ -39,6 +39,7 @@ export interface RoomTrackInput {
 export interface RoomSettingsInput {
   mode: RoomMode;
   packId: string;
+  packIds?: string[];
   packName: string;
   roundCount: number;
   stepTimerSec?: number;
@@ -71,6 +72,7 @@ export interface PublicRoomState {
   code: string;
   mode: RoomMode;
   packId: string;
+  packIds: string[];
   packName: string;
   roundCount: number;
   stepTimerSec: number;
@@ -155,6 +157,8 @@ export interface RoomInvitePreview {
   code: string;
   hostName: string;
   mode: RoomMode;
+  packId: string;
+  packIds: string[];
   packName: string;
   roundCount: number;
   stepTimerSec: number;
