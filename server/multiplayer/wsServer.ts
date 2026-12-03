@@ -104,6 +104,12 @@ export function createMultiplayerRuntime(): MultiplayerRuntime {
         case 'player_skip':
           roomManager.playerSkip(playerId, msg.roundIndex);
           break;
+        case 'host_force_skip':
+          roomManager.hostForceSkip(playerId, msg.roundIndex);
+          break;
+        case 'kick_player':
+          roomManager.kickPlayer(playerId, msg.targetPlayerId ?? '');
+          break;
         case 'buzz_in':
           roomManager.buzzIn(playerId, msg.roundIndex);
           break;
@@ -174,6 +180,11 @@ export function createMultiplayerRuntime(): MultiplayerRuntime {
     res: ServerResponse,
     parsedUrl: URL,
   ): Promise<boolean> => {
+    if (parsedUrl.pathname === '/api/rooms/public' && req.method === 'GET') {
+      sendJson(res, 200, { rooms: roomManager.listPublicRooms() });
+      return true;
+    }
+
     const audioMatch = /^\/api\/rooms\/([A-Za-z0-9]+)\/audio\/(\d+)$/.exec(parsedUrl.pathname);
     if (audioMatch && (req.method === 'GET' || req.method === 'HEAD')) {
       const code = audioMatch[1].toUpperCase();

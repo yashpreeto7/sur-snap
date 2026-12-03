@@ -57,6 +57,7 @@ export interface MultiplayerClientHandlers {
   onConnectionChange?: (connected: boolean) => void;
   onRoomState?: (state: PublicRoomState, myPlayerId: string | null, clockOffsetMs: number) => void;
   onGuessFeedback?: (feedback: GuessFeedbackEvent) => void;
+  onKicked?: (reason: string) => void;
   onError?: (code: string, message: string) => void;
   onSessionAssigned?: (session: { roomCode: string; playerId: string; reconnectToken: string }) => void;
 }
@@ -153,6 +154,12 @@ export class MultiplayerClient {
           return;
         }
 
+        if (msg.type === 'kicked') {
+          saveMultiplayerSession(null);
+          this.handlers.onKicked?.(msg.reason);
+          return;
+        }
+
         if (msg.type === 'error') {
           this.handlers.onError?.(msg.code, msg.message);
         }
@@ -205,6 +212,14 @@ export class MultiplayerClient {
 
   skipStep(roundIndex: number): void {
     this.send({ type: 'player_skip', roundIndex });
+  }
+
+  hostForceSkip(roundIndex: number): void {
+    this.send({ type: 'host_force_skip', roundIndex });
+  }
+
+  kickPlayer(targetPlayerId: string): void {
+    this.send({ type: 'kick_player', targetPlayerId });
   }
 
   buzzIn(roundIndex: number): void {

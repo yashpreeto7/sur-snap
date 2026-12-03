@@ -44,6 +44,7 @@ export interface RoomSettingsInput {
   roundCount: number;
   stepTimerSec?: number;
   buzzTimeSec?: number;
+  isPublic?: boolean;
 }
 
 export interface PublicRoomPlayer {
@@ -70,6 +71,7 @@ export interface RevealedTrackInfo {
 
 export interface PublicRoomState {
   code: string;
+  isPublic: boolean;
   mode: RoomMode;
   packId: string;
   packIds: string[];
@@ -119,6 +121,8 @@ export type ClientWsMessage =
   | { type: 'round_ready'; roundIndex: number }
   | { type: 'submit_guess'; roundIndex: number; candidate: GuessSubmissionCandidate }
   | { type: 'player_skip'; roundIndex: number }
+  | { type: 'host_force_skip'; roundIndex: number }
+  | { type: 'kick_player'; targetPlayerId: string }
   | { type: 'buzz_in'; roundIndex: number }
   | { type: 'next_round' }
   | { type: 'play_again' }
@@ -144,10 +148,26 @@ export type ServerWsMessage =
       lockedOut?: boolean;
     }
   | {
+      type: 'kicked';
+      roomCode: string;
+      reason: string;
+    }
+  | {
       type: 'error';
       code: string;
       message: string;
     };
+
+export interface PublicRoomSummary {
+  code: string;
+  hostName: string;
+  mode: RoomMode;
+  packName: string;
+  roundCount: number;
+  playerCount: number;
+  maxPlayers: number;
+  phase: RoomPhase;
+}
 
 export type RoomSuggestResponse = {
   suggestions: SearchSuggestion[];

@@ -31,6 +31,7 @@ import {
   scheduleIdleCatalogPreload,
 } from './data/catalogClient';
 import { AudioEngine } from './services/audioEngine';
+import { soundCues } from './services/soundCues';
 import {
   cleanTrackTitle,
   resolveTrackPreview,
@@ -295,11 +296,13 @@ export function App() {
   }, []);
 
   const [mpEngine] = useState(() => new AudioEngine(effectiveGain));
+  const prevMpRoomRef = useRef<PublicRoomState | null>(null);
 
   useEffect(() => {
     volumeGainRef.current = effectiveGain;
     engineRef.current?.setVolume(effectiveGain);
     mpEngine.setVolume(effectiveGain);
+    soundCues.setVolume(effectiveGain);
     try {
       localStorage.setItem('sursnap_audio_volume_v1', JSON.stringify(audioPrefs));
     } catch {
@@ -331,6 +334,20 @@ export function App() {
     const client = getMpClient();
     client.setHandlers({
       onRoomState: (state, playerId, clockOffsetMs) => {
+        const prev = prevMpRoomRef.current;
+        if (prev && prev.code === state.code) {
+          if (state.phase === 'buzz-window' && prev.phase !== 'buzz-window') {
+            soundCues.play('buzz');
+          } else if (
+            state.phase === 'playing' &&
+            prev.phase === 'playing' &&
+            state.currentRound === prev.currentRound &&
+            state.stepIndex > prev.stepIndex
+          ) {
+            soundCues.play('step');
+          }
+        }
+        prevMpRoomRef.current = state;
         setMpBusy(false);
         setMpError(null);
         setMpRoom(state);
@@ -339,6 +356,25 @@ export function App() {
       },
       onGuessFeedback: (fb) => {
         setMpFeedback(fb);
+        if (fb.status === 'correct') {
+          soundCues.play('solve');
+        } else if (fb.status === 'artist-match') {
+          soundCues.play('artist');
+        } else if (fb.status === 'wrong') {
+          soundCues.play('miss');
+        }
+      },
+      onKicked: (reason) => {
+        prevMpRoomRef.current = null;
+        mpEngine.stop();
+        setMpBusy(false);
+        setMpRoom(null);
+        setMpPlayerId(null);
+        setMpFeedback(null);
+        setMpError(reason || 'Removed from room by host.');
+        if (window.location.search.includes('room=')) {
+          window.history.replaceState({}, '', window.location.pathname);
+        }
       },
       onError: (code, message) => {
         setMpBusy(false);
@@ -609,6 +645,7 @@ export function App() {
     setGuesses(nextGuesses);
 
     if (status === 'correct') {
+      soundCues.play('solve');
       setLiveAnnouncement(
         `Correct! ${currentTrack.title} by ${currentTrack.artistName}.`,
       );
@@ -617,6 +654,7 @@ export function App() {
     }
 
     if (nextGuesses.length >= ATTEMPT_DURATIONS.length) {
+      soundCues.play('miss');
       setLiveAnnouncement(
         `Out of guesses. The song was ${currentTrack.title} by ${currentTrack.artistName}.`,
       );
@@ -624,6 +662,7 @@ export function App() {
       return;
     }
 
+    soundCues.play(status === 'artist-match' ? 'artist' : 'miss');
     const nextStep = nextGuesses.length;
     setSelectedStep(nextStep);
     const nextSec = ATTEMPT_DURATIONS[nextStep];
@@ -650,11 +689,13 @@ export function App() {
     setGuesses(nextGuesses);
 
     if (nextGuesses.length >= ATTEMPT_DURATIONS.length) {
+      soundCues.play('miss');
       setLiveAnnouncement(
         `Out of snippets. The song was ${currentTrack.title} by ${currentTrack.artistName}.`,
       );
       finishRound(false, nextGuesses.length);
     } else {
+      soundCues.play('step');
       const nextStep = nextGuesses.length;
       setSelectedStep(nextStep);
       const nextSec = ATTEMPT_DURATIONS[nextStep];
@@ -912,6 +953,7 @@ export function App() {
   };
 
   const handleMpLeaveRoom = () => {
+    prevMpRoomRef.current = null;
     mpEngine.stop();
     getMpClient().leaveRoom();
     setMpRoom(null);
@@ -1481,6 +1523,8 @@ export function App() {
                     })
                   }
                   onSkipStep={(roundIdx) => getMpClient().skipStep(roundIdx)}
+                  onHostForceSkip={(roundIdx) => getMpClient().hostForceSkip(roundIdx)}
+                  onKickPlayer={(targetPlayerId) => getMpClient().kickPlayer(targetPlayerId)}
                   onBuzzIn={(roundIdx) => getMpClient().buzzIn(roundIdx)}
                   onNextRound={() => getMpClient().nextRound()}
                   onPlayAgain={() => getMpClient().playAgain()}

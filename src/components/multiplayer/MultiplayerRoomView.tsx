@@ -10,12 +10,15 @@ import {
   Eye,
   EyeOff,
   FastForward,
+  Globe,
+  Lock,
   LogOut,
   Pause,
   Play,
   RotateCcw,
   SkipForward,
   Trophy,
+  UserX,
   Users,
 } from 'lucide-react';
 import { BUILTIN_PACK_COUNTS, CATEGORIES } from '../../data/categories';
@@ -62,6 +65,8 @@ interface MultiplayerRoomViewProps {
   onRoundReady: (roundIndex: number) => void;
   onSubmitGuess: (roundIndex: number, suggestion: SearchSuggestion) => void;
   onSkipStep: (roundIndex: number) => void;
+  onHostForceSkip: (roundIndex: number) => void;
+  onKickPlayer: (targetPlayerId: string) => void;
   onBuzzIn: (roundIndex: number) => void;
   onToggleCheckpoint: () => void;
   onNextRound: () => void;
@@ -223,6 +228,8 @@ export function MultiplayerRoomView({
   onRoundReady,
   onSubmitGuess,
   onSkipStep,
+  onHostForceSkip,
+  onKickPlayer,
   onBuzzIn,
   onToggleCheckpoint,
   onNextRound,
@@ -268,6 +275,7 @@ export function MultiplayerRoomView({
   const [isPlaying, setIsPlaying] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [showRoomCode, setShowRoomCode] = useState(false);
+  const [confirmKickId, setConfirmKickId] = useState<string | null>(null);
   const [racePicked, setRacePicked] = useState<{
     round: number;
     atAttempt: number;
@@ -440,6 +448,7 @@ export function MultiplayerRoomView({
         roundCount: room.roundCount,
         stepTimerSec: room.stepTimerSec,
         buzzTimeSec: room.buzzTimeSec,
+        isPublic: room.isPublic,
       },
       customTracks,
     );
@@ -500,6 +509,20 @@ export function MultiplayerRoomView({
             </button>
           </div>
           <CopyInviteButton roomCode={room.code} />
+          <span
+            className={`inline-flex items-center gap-1 text-[11px] font-mono font-semibold px-2.5 py-1 rounded-lg border ${
+              room.isPublic
+                ? 'bg-emerald-500/10 border-emerald-400/35 text-emerald-300'
+                : 'bg-white/[0.05] border-white/10 text-slate-300'
+            }`}
+          >
+            {room.isPublic ? (
+              <Globe size={12} aria-hidden="true" />
+            ) : (
+              <Lock size={12} aria-hidden="true" />
+            )}
+            <span>{room.isPublic ? 'Public' : 'Private'}</span>
+          </span>
           <span className="text-xs font-semibold text-white bg-white/[0.06] border border-white/10 px-2.5 py-1 rounded-lg">
             {MODE_LABELS[room.mode]}
           </span>
@@ -692,6 +715,63 @@ export function MultiplayerRoomView({
                     selectedPackIds={roomPackIds}
                     onChange={handleLobbyPackChange}
                   />
+
+                  <fieldset className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#131722]/70 border border-white/[0.07] px-3 py-2.5">
+                    <legend className="text-[11px] font-semibold text-slate-300 px-1">
+                      Room Visibility
+                    </legend>
+                    <p className="text-[11px] text-slate-400">
+                      {room.isPublic
+                        ? 'Listed in Open Public Rooms so any player can join.'
+                        : 'Hidden from public browser — friends join by link or code.'}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      {[
+                        { value: false, label: 'Private' },
+                        { value: true, label: 'Public' },
+                      ].map((opt) => {
+                        const checked = room.isPublic === opt.value;
+                        const visId = `lobby-vis-${opt.value ? 'public' : 'private'}`;
+                        return (
+                          <label
+                            key={visId}
+                            htmlFor={visId}
+                            className={`px-3 py-1.5 min-h-[36px] rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition focus-within:outline-2 focus-within:outline-cyanNeon-400 focus-within:outline-offset-2 ${
+                              checked
+                                ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-cyanNeon-200'
+                                : 'bg-[#090B11] border-white/10 text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            <input
+                              id={visId}
+                              type="radio"
+                              name="lobbyVisibility"
+                              checked={checked}
+                              onChange={() =>
+                                onUpdateSettings({
+                                  mode: room.mode,
+                                  packId: room.packId,
+                                  packIds: roomPackIds,
+                                  packName: room.packName,
+                                  roundCount: room.roundCount,
+                                  stepTimerSec: room.stepTimerSec,
+                                  buzzTimeSec: room.buzzTimeSec,
+                                  isPublic: opt.value,
+                                })
+                              }
+                              className="visually-hidden"
+                            />
+                            {opt.value ? (
+                              <Globe size={12} aria-hidden="true" />
+                            ) : (
+                              <Lock size={12} aria-hidden="true" />
+                            )}
+                            <span>{opt.label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
                 </div>
               ) : (
                 <div className="rounded-xl bg-[#090B11] border border-white/[0.08] p-4 flex flex-wrap gap-4 text-xs text-slate-300">
@@ -816,13 +896,25 @@ export function MultiplayerRoomView({
                     )}
                   </div>
                 ) : room.phase === 'loading-round' ? (
-                  <div className="flex items-center gap-3 text-xs text-slate-300">
-                    <span className="w-4 h-4 rounded-full border-2 border-white/15 border-t-cyanNeon-400 animate-spin" />
-                    <span>
-                      {audioBuffer
-                        ? 'Synced! Waiting for room countdown...'
-                        : 'Loading encrypted preview for all players...'}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-3 w-full text-xs text-slate-300">
+                    <div className="flex items-center gap-3">
+                      <span className="w-4 h-4 rounded-full border-2 border-white/15 border-t-cyanNeon-400 animate-spin" />
+                      <span>
+                        {audioBuffer
+                          ? 'Synced! Waiting for room countdown...'
+                          : 'Loading encrypted preview for all players...'}
+                      </span>
+                    </div>
+                    {isHost && room.audioUrl && (
+                      <button
+                        type="button"
+                        onClick={() => onHostForceSkip(room.currentRound)}
+                        className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <FastForward size={13} aria-hidden="true" />
+                        <span>Force Start Round</span>
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <>
@@ -975,6 +1067,26 @@ export function MultiplayerRoomView({
                             </button>
                           );
                         })()}
+
+                      {isHost && (room.phase === 'playing' || room.phase === 'buzz-window') && (
+                        <button
+                          type="button"
+                          onClick={() => onHostForceSkip(room.currentRound)}
+                          title="Host override: advance immediately without waiting on AFK players"
+                          className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-xs font-semibold text-amber-200 inline-flex items-center gap-1.5 transition cursor-pointer"
+                        >
+                          <FastForward size={13} aria-hidden="true" />
+                          <span>
+                            {room.phase === 'buzz-window'
+                              ? 'Skip Buzz'
+                              : room.mode === 'speed-race'
+                                ? 'Force Reveal'
+                                : room.stepIndex + 1 >= ATTEMPT_DURATIONS.length
+                                  ? 'Force Reveal'
+                                  : 'Force Skip'}
+                          </span>
+                        </button>
+                      )}
                     </div>
                   </>
                 )}
@@ -1221,17 +1333,54 @@ export function MultiplayerRoomView({
 
                 <div className="flex items-center justify-between gap-2">
                   {renderPlayerStatusBadge(player)}
-                  {player.roundPointsDelta !== 0 && (
-                    <span
-                      className={`font-mono text-[10px] font-bold ${
-                        player.roundPointsDelta > 0 ? 'text-emerald-300' : 'text-rose-300'
-                      }`}
-                    >
-                      {player.roundPointsDelta > 0
-                        ? `+${player.roundPointsDelta}`
-                        : player.roundPointsDelta}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {player.roundPointsDelta !== 0 && (
+                      <span
+                        className={`font-mono text-[10px] font-bold ${
+                          player.roundPointsDelta > 0 ? 'text-emerald-300' : 'text-rose-300'
+                        }`}
+                      >
+                        {player.roundPointsDelta > 0
+                          ? `+${player.roundPointsDelta}`
+                          : player.roundPointsDelta}
+                      </span>
+                    )}
+                    {isHost && player.id !== myPlayerId && (
+                      confirmKickId === player.id ? (
+                        <span className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            aria-label={`Confirm kick ${player.name}`}
+                            onClick={() => {
+                              setConfirmKickId(null);
+                              onKickPlayer(player.id);
+                            }}
+                            className="px-2 py-0.5 rounded-md bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/50 text-[10px] font-semibold text-rose-200 cursor-pointer"
+                          >
+                            Kick
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Cancel kicking ${player.name}`}
+                            onClick={() => setConfirmKickId(null)}
+                            className="px-1.5 py-0.5 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-[10px] text-slate-300 cursor-pointer"
+                          >
+                            No
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-label={`Kick ${player.name}`}
+                          title={`Remove ${player.name} from room`}
+                          onClick={() => setConfirmKickId(player.id)}
+                          className="p-1 rounded-md text-slate-400 hover:text-rose-300 hover:bg-rose-500/15 transition cursor-pointer"
+                        >
+                          <UserX size={13} aria-hidden="true" />
+                        </button>
+                      )
+                    )}
+                  </div>
                 </div>
               </li>
             ))}

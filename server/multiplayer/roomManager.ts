@@ -9,6 +9,7 @@ import {
   type PlayerRoundStatus,
   type PublicRoomPlayer,
   type PublicRoomState,
+  type PublicRoomSummary,
   type RoomInvitePreview,
   type RoomMode,
   type RoomPhase,
@@ -52,6 +53,7 @@ interface InternalPlayer {
 
 export interface InternalRoom {
   code: string;
+  isPublic: boolean;
   mode: RoomMode;
   packId: string;
   packIds: string[];
@@ -136,6 +138,7 @@ function buildPublicState(room: InternalRoom, now: number): PublicRoomState {
 
   return {
     code: room.code,
+    isPublic: room.isPublic,
     mode: room.mode,
     packId: room.packId,
     packIds: room.packIds,
@@ -228,6 +231,28 @@ export class RoomManager {
 
   getPlayerRoomCode(playerId: string): string | undefined {
     return this.playerRoomIndex.get(playerId);
+  }
+
+  listPublicRooms(limit = 25): PublicRoomSummary[] {
+    const open: PublicRoomSummary[] = [];
+    for (const room of this.rooms.values()) {
+      if (!room.isPublic || room.phase !== 'lobby') continue;
+      const connected = [...room.players.values()].filter((p) => p.connected);
+      if (connected.length === 0 || connected.length >= MAX_ROOM_PLAYERS) continue;
+      const host = connected.find((p) => p.isHost) ?? connected[0];
+      open.push({
+        code: room.code,
+        hostName: host?.name ?? 'Host',
+        mode: room.mode,
+        packName: room.packName,
+        roundCount: room.roundCount,
+        playerCount: connected.length,
+        maxPlayers: MAX_ROOM_PLAYERS,
+        phase: room.phase,
+      });
+    }
+    open.sort((a, b) => b.playerCount - a.playerCount || a.code.localeCompare(b.code));
+    return open.slice(0, limit);
   }
 
   private generateRoomCode(): string {
@@ -324,6 +349,7 @@ export class RoomManager {
 
     const room: InternalRoom = {
       code,
+      isPublic: Boolean(settings.isPublic),
       mode: normalizeMode(settings.mode),
       packId,
       packIds,
@@ -509,6 +535,9 @@ export class RoomManager {
     }
     if (settings.buzzTimeSec !== undefined) {
       room.buzzTimeSec = normalizeBuzzTimeSec(settings.buzzTimeSec);
+    }
+    if (settings.isPublic !== undefined) {
+      room.isPublic = Boolean(settings.isPublic);
     }
     if (customTracks !== undefined) {
       room.customTracks = sanitizeCustomTracks(customTracks);
@@ -791,6 +820,97 @@ export class RoomManager {
     const room = this.requireHostInPhase(playerId, ['round-reveal']);
     if (!room) return;
     void this.advanceFromReveal(room);
+  }
+
+  hostForceSkip(playerId: string, roundIndex: number): void {
+    const room = this.requireHostInPhase(playerId, ['loading-round', 'playing', 'buzz-window']);
+    if (!room || room.currentRound !== roundIndex) return;
+
+    this.touchIdleTimer(room);
+
+    if (room.phase === 'loading-round') {
+      if (room.currentRoundData) {
+        this.enterPlayingPhase(room);
+      }
+      return;
+    }
+
+    if (room.phase === 'buzz-window') {
+      this.clearActiveTimer(room);
+      room.buzzedPlayerId = null;
+      room.phase = 'playing';
+      room.notice = 'Host skipped the buzz turn.';
+      this.advanceStepOrReveal(room);
+      return;
+    }
+
+    if (room.mode === 'speed-race') {
+      room.notice = 'Host skipped ahead to reveal.';
+      this.enterRoundReveal(room);
+      return;
+    }
+
+    room.notice = 'Host skipped to next snippet.';
+    this.advanceStepOrReveal(room);
+  }
+
+  kickPlayer(hostPlayerId: string, targetPlayerId: string): void {
+    const room = this.requireHostInPhase(hostPlayerId, [
+      'lobby',
+      'loading-round',
+      'playing',
+      'buzz-window',
+      'round-reveal',
+      'finished',
+    ]);
+    if (!room || !targetPlayerId || targetPlayerId === hostPlayerId) return;
+
+    const target = room.players.get(targetPlayerId);
+    if (!target) return;
+
+    room.players.delete(targetPlayerId);
+    this.playerRoomIndex.delete(targetPlayerId);
+    this.touchIdleTimer(room);
+
+    this.sendDirect(targetPlayerId, {
+      type: 'kicked',
+      roomCode: room.code,
+      reason: 'You were removed from the room by the host.',
+    });
+
+    room.notice = `${target.name} was removed by the host.`;
+
+    const hasConnected = [...room.players.values()].some((p) => p.connected);
+    if (!hasConnected) {
+      this.destroyRoom(room.code);
+      return;
+    }
+
+    if (room.phase === 'buzz-window' && room.buzzedPlayerId === targetPlayerId) {
+      this.resumeAfterFailedBuzz(room);
+      return;
+    }
+
+    if (room.phase === 'loading-round') {
+      const allReady = [...room.players.values()]
+        .filter((p) => p.connected)
+        .every((p) => p.roundStatus === 'ready');
+      if (allReady && room.currentRoundData) {
+        this.enterPlayingPhase(room);
+        return;
+      }
+    } else if (room.phase === 'playing') {
+      if (room.mode === 'classic-sync' || room.mode === 'buzz-in') {
+        this.maybeAdvanceSyncStep(room);
+        return;
+      }
+      if (room.mode === 'speed-race') {
+        this.checkRaceCompletion(room);
+        return;
+      }
+    }
+
+    this.broadcastRoom(room);
   }
 
   playAgain(playerId: string): void {

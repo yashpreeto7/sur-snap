@@ -426,3 +426,133 @@ test('Multi-pack room selection persists packIds across create, lobby update, an
 
   manager.destroyRoom(room.code);
 });
+
+test('Host Force-Skip advances steps, clears stalled buzz windows, and rejects non-hosts', async () => {
+  const { manager, lastMessage } = createHarness(createStubResolver(1200));
+  const room = manager.createRoom('host', 'Yash', {
+    mode: 'buzz-in',
+    packId: 'all-india',
+    packName: 'All India Mix',
+    roundCount: 5,
+    stepTimerSec: 0, // Vote Only
+    buzzTimeSec: 25,
+  });
+  assert.ok(room);
+  manager.joinRoom('guest', room.code, 'Aman');
+
+  await manager.startMatch('host');
+  manager.markRoundReady('host', 0);
+  manager.markRoundReady('guest', 0);
+  assert.equal(manager.getPublicRoomState(room.code)?.phase, 'playing');
+
+  // Guest cannot force skip
+  manager.hostForceSkip('guest', 0);
+  assert.equal(lastMessage('guest')?.type, 'error');
+  assert.equal(manager.getPublicRoomState(room.code)?.stepIndex, 0);
+
+  // Guest buzzes in and stalls -> Host Force-Skip cancels buzz window and unlocks step 1
+  manager.buzzIn('guest', 0);
+  assert.equal(manager.getPublicRoomState(room.code)?.phase, 'buzz-window');
+  manager.hostForceSkip('host', 0);
+
+  const afterForce = manager.getPublicRoomState(room.code);
+  assert.equal(afterForce?.phase, 'playing');
+  assert.equal(afterForce?.stepIndex, 1);
+  assert.equal(afterForce?.buzzedPlayerId, null);
+
+  // Advance to final step and force skip -> enters round-reveal
+  for (let s = 1; s < 5; s += 1) {
+    manager.hostForceSkip('host', 0);
+  }
+  assert.equal(manager.getPublicRoomState(room.code)?.stepIndex, 5);
+  manager.hostForceSkip('host', 0);
+  assert.equal(manager.getPublicRoomState(room.code)?.phase, 'round-reveal');
+
+  manager.destroyRoom(room.code);
+});
+
+test('Host kickPlayer removes AFK player, notifies them, and immediately unblocks pending votes', async () => {
+  const { manager, lastMessage } = createHarness(createStubResolver(1400));
+  const room = manager.createRoom('host', 'Yash', {
+    mode: 'classic-sync',
+    packId: 'all-india',
+    packName: 'All India Mix',
+    roundCount: 5,
+    stepTimerSec: 0,
+  });
+  assert.ok(room);
+  manager.joinRoom('afk', room.code, 'Sleeper');
+  const afkSession = lastMessage('afk');
+  const afkToken = afkSession?.type === 'session_assigned' ? afkSession.reconnectToken : '';
+
+  await manager.startMatch('host');
+  manager.markRoundReady('host', 0);
+  // Still loading while waiting on 'afk'; kicking AFK unblocks loading-round immediately
+  assert.equal(manager.getPublicRoomState(room.code)?.phase, 'loading-round');
+
+  manager.kickPlayer('host', 'afk');
+  const kickedMsg = lastMessage('afk');
+  assert.equal(kickedMsg?.type, 'kicked');
+
+  const afterKick = manager.getPublicRoomState(room.code);
+  assert.equal(afterKick?.phase, 'playing');
+  assert.equal(afterKick?.players.length, 1);
+
+  // Reconnect token from kicked player no longer restores slot while match is in progress
+  const rejoinAttempt = manager.joinRoom('afk-new', room.code, 'Sleeper', afkToken);
+  assert.equal(rejoinAttempt, null);
+
+  manager.destroyRoom(room.code);
+});
+
+test('listPublicRooms exposes open public lobbies only and hides private or active rooms', async () => {
+  const { manager } = createHarness(createStubResolver(1600));
+  const privateRoom = manager.createRoom('p1', 'HostPriv', {
+    mode: 'classic-sync',
+    packId: 'all-india',
+    packName: 'All India Mix',
+    roundCount: 5,
+    isPublic: false,
+  });
+  const publicRoom = manager.createRoom('p2', 'HostPub', {
+    mode: 'buzz-in',
+    packId: 'punjabi',
+    packName: 'Punjabi Bangers',
+    roundCount: 10,
+    isPublic: true,
+  });
+  assert.ok(privateRoom && publicRoom);
+
+  let listed = manager.listPublicRooms();
+  assert.equal(listed.length, 1);
+  assert.equal(listed[0].code, publicRoom.code);
+  assert.equal(listed[0].hostName, 'HostPub');
+  assert.equal(listed[0].packName, 'Punjabi Bangers');
+
+  // Toggle visibility off -> removed from public list
+  manager.updateSettings('p2', {
+    mode: 'buzz-in',
+    packId: 'punjabi',
+    packName: 'Punjabi Bangers',
+    roundCount: 10,
+    isPublic: false,
+  });
+  assert.equal(manager.listPublicRooms().length, 0);
+
+  // Toggle back on, start match -> active rooms leave open lobby list
+  manager.updateSettings('p2', {
+    mode: 'buzz-in',
+    packId: 'punjabi',
+    packName: 'Punjabi Bangers',
+    roundCount: 10,
+    isPublic: true,
+  });
+  assert.equal(manager.listPublicRooms().length, 1);
+
+  await manager.startMatch('p2');
+  listed = manager.listPublicRooms();
+  assert.equal(listed.length, 0);
+
+  manager.destroyRoom(privateRoom.code);
+  manager.destroyRoom(publicRoom.code);
+});

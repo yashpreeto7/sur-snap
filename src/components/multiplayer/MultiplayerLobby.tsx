@@ -1,10 +1,22 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Crown, Headphones, PlusCircle, Radio, Sparkles, Users, Zap } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  Crown,
+  Globe,
+  Headphones,
+  Lock,
+  PlusCircle,
+  Radio,
+  RefreshCw,
+  Sparkles,
+  Users,
+  Zap,
+} from 'lucide-react';
 import { BUILTIN_PACK_COUNTS, CATEGORIES } from '../../data/categories';
 import type { CustomPlaylist } from '../../types/game';
 import {
   BUZZ_TIME_PRESETS,
   STEP_TIMER_PRESETS,
+  type PublicRoomSummary,
   type RoomInvitePreview,
   type RoomMode,
   type RoomSettingsInput,
@@ -86,6 +98,9 @@ export function MultiplayerLobby({
   const [roundCount, setRoundCount] = useState<number>(10);
   const [stepTimerSec, setStepTimerSec] = useState<number>(60);
   const [buzzTimeSec, setBuzzTimeSec] = useState<number>(40);
+  const [isPublic, setIsPublic] = useState<boolean>(false);
+  const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
+  const [loadingPublic, setLoadingPublic] = useState<boolean>(false);
 
   const cleanInitialCode = initialCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   const [browseAll, setBrowseAll] = useState(false);
@@ -129,6 +144,49 @@ export function MultiplayerLobby({
     return () => controller.abort();
   }, [cleanInitialCode, isInviteLanding]);
 
+  const fetchPublicRooms = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const res = await fetch('/api/rooms/public', { signal });
+      if (!res.ok) return;
+      const data = (await res.json()) as { rooms?: PublicRoomSummary[] };
+      if (!signal?.aborted) {
+        setPublicRooms(Array.isArray(data.rooms) ? data.rooms : []);
+      }
+    } catch {
+      // Ignore abort / transient fetch errors
+    } finally {
+      if (!signal?.aborted) {
+        setLoadingPublic(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isInviteLanding) return;
+    const controller = new AbortController();
+    fetch('/api/rooms/public', { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { rooms?: PublicRoomSummary[] };
+        if (!controller.signal.aborted) {
+          setPublicRooms(Array.isArray(data.rooms) ? data.rooms : []);
+        }
+      })
+      .catch(() => {
+        // Ignore abort / transient fetch errors
+      });
+    return () => controller.abort();
+  }, [isInviteLanding]);
+
+  const handleJoinPublicRoom = (code: string) => {
+    if (busy) return;
+    if (!validateNickname(nickname)) {
+      nicknameInputRef.current?.focus();
+      return;
+    }
+    onJoinRoom(code, nickname.trim());
+  };
+
   const exitInviteLanding = () => {
     setBrowseAll(true);
     onClearError();
@@ -169,6 +227,7 @@ export function MultiplayerLobby({
         roundCount,
         stepTimerSec,
         buzzTimeSec,
+        isPublic,
       },
       customTracks,
     );
@@ -614,6 +673,57 @@ export function MultiplayerLobby({
             )}
           </div>
 
+          {/* Room Visibility */}
+          <fieldset className="flex flex-col gap-1.5">
+            <legend className="text-xs font-semibold text-slate-200 mb-1">
+              Room Visibility
+            </legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {[
+                {
+                  val: false,
+                  title: 'Private (Invite Only)',
+                  desc: 'Only friends with your code or link can join.',
+                },
+                {
+                  val: true,
+                  title: 'Public Room',
+                  desc: 'Listed in Open Public Rooms while waiting in lobby.',
+                },
+              ].map((opt) => {
+                const checked = isPublic === opt.val;
+                const visId = `mp-vis-${opt.val ? 'public' : 'private'}`;
+                return (
+                  <label
+                    key={visId}
+                    htmlFor={visId}
+                    className={`rounded-xl border p-3 cursor-pointer transition flex items-start gap-2.5 focus-within:outline-2 focus-within:outline-cyanNeon-400 focus-within:outline-offset-2 ${
+                      checked
+                        ? 'bg-cyanNeon-500/[0.12] border-cyanNeon-400/55 text-white'
+                        : 'bg-[#090B11] border-white/[0.08] text-slate-300 hover:border-white/20'
+                    }`}
+                  >
+                    <input
+                      id={visId}
+                      type="radio"
+                      name="roomVisibility"
+                      checked={checked}
+                      onChange={() => setIsPublic(opt.val)}
+                      className="visually-hidden"
+                    />
+                    <span className="mt-0.5 text-cyanNeon-300 shrink-0" aria-hidden="true">
+                      {opt.val ? <Globe size={15} /> : <Lock size={15} />}
+                    </span>
+                    <span className="flex flex-col gap-0.5 min-w-0">
+                      <span className="text-xs font-bold">{opt.title}</span>
+                      <span className="text-[11px] text-slate-400 leading-snug">{opt.desc}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
           <button
             type="submit"
             disabled={busy}
@@ -624,65 +734,141 @@ export function MultiplayerLobby({
           </button>
         </form>
 
-        {/* JOIN ROOM */}
-        <form
-          onSubmit={handleJoinSubmit}
-          aria-labelledby={joinHeadingId}
-          noValidate
-          className="rounded-2xl bg-[#0E121C]/90 border border-white/[0.08] p-5 flex flex-col gap-4 shadow-lg"
-        >
-          <div>
-            <h2 id={joinHeadingId} className="text-base font-bold text-white flex items-center gap-2">
-              <Users size={17} className="text-cyanNeon-400" aria-hidden="true" />
-              <span>Join with Code</span>
-            </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              Got a 4-letter code or invite link from a friend? Enter it below.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={roomCodeId} className="text-xs font-semibold text-slate-200">
-              Room Code <span aria-hidden="true" className="text-cyanNeon-400">*</span>
-            </label>
-            <input
-              ref={codeInputRef}
-              id={roomCodeId}
-              name="roomCode"
-              type="text"
-              required
-              maxLength={6}
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              enterKeyHint="go"
-              value={joinCode}
-              aria-invalid={joinCodeError ? 'true' : undefined}
-              aria-describedby={joinCodeError ? roomCodeErrId : undefined}
-              onChange={(e) => {
-                setJoinCode(e.target.value.toUpperCase());
-                if (joinCodeError) setJoinCodeError(null);
-                if (errorMessage) onClearError();
-              }}
-              placeholder="SURS"
-              className="w-full px-4 py-3 min-h-[48px] rounded-xl bg-[#090B11] border border-white/[0.12] focus:border-cyanNeon-400/70 font-mono text-lg font-bold tracking-[0.25em] uppercase text-white placeholder-slate-600 transition"
-            />
-            {joinCodeError && (
-              <p id={roomCodeErrId} role="alert" className="text-xs text-rose-400 font-medium">
-                {joinCodeError}
-              </p>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full py-3 px-5 rounded-xl bg-white/[0.08] hover:bg-cyanNeon-500/20 border border-white/[0.14] hover:border-cyanNeon-400/50 text-sm font-bold text-white transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+        {/* JOIN BY CODE + OPEN PUBLIC ROOMS */}
+        <div className="flex flex-col gap-5">
+          <form
+            onSubmit={handleJoinSubmit}
+            aria-labelledby={joinHeadingId}
+            noValidate
+            className="rounded-2xl bg-[#0E121C]/90 border border-white/[0.08] p-5 flex flex-col gap-4 shadow-lg"
           >
-            <span>{busy ? 'Joining...' : 'Join Room'}</span>
-          </button>
-        </form>
+            <div>
+              <h2 id={joinHeadingId} className="text-base font-bold text-white flex items-center gap-2">
+                <Users size={17} className="text-cyanNeon-400" aria-hidden="true" />
+                <span>Join with Code</span>
+              </h2>
+              <p className="text-xs text-slate-400 mt-1">
+                Got a 4-letter code or invite link from a friend? Enter it below.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={roomCodeId} className="text-xs font-semibold text-slate-200">
+                Room Code <span aria-hidden="true" className="text-cyanNeon-400">*</span>
+              </label>
+              <input
+                ref={codeInputRef}
+                id={roomCodeId}
+                name="roomCode"
+                type="text"
+                required
+                maxLength={6}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                enterKeyHint="go"
+                value={joinCode}
+                aria-invalid={joinCodeError ? 'true' : undefined}
+                aria-describedby={joinCodeError ? roomCodeErrId : undefined}
+                onChange={(e) => {
+                  setJoinCode(e.target.value.toUpperCase());
+                  if (joinCodeError) setJoinCodeError(null);
+                  if (errorMessage) onClearError();
+                }}
+                placeholder="SURS"
+                className="w-full px-4 py-3 min-h-[48px] rounded-xl bg-[#090B11] border border-white/[0.12] focus:border-cyanNeon-400/70 font-mono text-lg font-bold tracking-[0.25em] uppercase text-white placeholder-slate-600 transition"
+              />
+              {joinCodeError && (
+                <p id={roomCodeErrId} role="alert" className="text-xs text-rose-400 font-medium">
+                  {joinCodeError}
+                </p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full py-3 px-5 rounded-xl bg-white/[0.08] hover:bg-cyanNeon-500/20 border border-white/[0.14] hover:border-cyanNeon-400/50 text-sm font-bold text-white transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <span>{busy ? 'Joining...' : 'Join Room'}</span>
+            </button>
+          </form>
+
+          {/* OPEN PUBLIC ROOMS BROWSER */}
+          <section
+            aria-label="Open Public Rooms"
+            className="rounded-2xl bg-[#0E121C]/90 border border-white/[0.08] p-5 flex flex-col gap-3 shadow-lg"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                <Globe size={16} className="text-emerald-400" aria-hidden="true" />
+                <span>Open Public Rooms</span>
+              </h2>
+              <button
+                type="button"
+                disabled={loadingPublic}
+                onClick={() => {
+                  setLoadingPublic(true);
+                  void fetchPublicRooms();
+                }}
+                aria-label="Refresh public rooms"
+                className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-semibold text-slate-300 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw
+                  size={12}
+                  className={loadingPublic ? 'animate-spin' : ''}
+                  aria-hidden="true"
+                />
+                <span>Refresh</span>
+              </button>
+            </div>
+
+            {publicRooms.length === 0 ? (
+              <p className="text-xs text-slate-400 py-2">
+                No public lobbies open right now. Create a Public Room to let anyone join!
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {publicRooms.map((r) => {
+                  const modeLabel =
+                    MODE_OPTIONS.find((m) => m.id === r.mode)?.label ?? 'Live Match';
+                  return (
+                    <li
+                      key={r.code}
+                      className="rounded-xl bg-[#090B11] border border-white/[0.08] p-3 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs font-bold text-cyanNeon-300">
+                            #{r.code}
+                          </span>
+                          <span className="text-xs font-semibold text-white truncate">
+                            {r.hostName}&apos;s Room
+                          </span>
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] text-slate-300">
+                            {r.playerCount}/{r.maxPlayers}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                          {modeLabel} · {r.packName} · {r.roundCount} rounds
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleJoinPublicRoom(r.code)}
+                        className="px-3 py-1.5 min-h-[36px] rounded-lg bg-cyanNeon-500/20 hover:bg-cyanNeon-500/35 border border-cyanNeon-400/45 text-xs font-bold text-cyanNeon-200 shrink-0 transition cursor-pointer disabled:opacity-50"
+                      >
+                        Join
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
       </div>
     </div>
   );
