@@ -1,23 +1,33 @@
 import { EXTRA_AUTOCOMPLETE_SONGS, getBuiltinTracksForPackIds, TRACK_CATALOG } from './catalogStore.ts';
 import { cleanTrackTitle, resolveTrackPreview } from '../../src/services/itunes.ts';
-import type { SearchSuggestion } from '../../src/types/game.ts';
+import type { CatalogTrack, SearchSuggestion } from '../../src/types/game.ts';
 import {
   MAX_ROOM_CUSTOM_TRACKS,
   type RevealedTrackInfo,
   type RoomTrackInput,
+  type TimelineCardItem,
 } from '../../src/types/multiplayer.ts';
+import { buildArtistChoices, type ArtistChoiceOption } from '../../src/utils/artistQuizEngine.ts';
 import { isSameTrack, normalizeText } from '../../src/utils/matching.ts';
 import { isBuiltinPackId, normalizePackIds } from '../../src/utils/packSelection.ts';
+import { getTimelineEligibleTracks } from '../../src/utils/timelineEngine.ts';
 
 export interface ResolvedRoundTrack {
   previewUrl: string;
   track: RevealedTrackInfo;
+  artistChoices?: ArtistChoiceOption[];
+}
+
+export interface ResolveRoundOptions {
+  requireReleaseYear?: boolean;
+  includeArtistChoices?: boolean;
 }
 
 export type RoomTrackResolver = (
   packIds: string | string[],
   customPool: RoomTrackInput[],
   usedTrackKeys: Set<string>,
+  options?: ResolveRoundOptions,
 ) => Promise<ResolvedRoundTrack | null>;
 
 const MAX_CANDIDATE_ATTEMPTS = 6;
@@ -89,13 +99,42 @@ function shuffleInPlace<T>(items: T[]): T[] {
   return items;
 }
 
+export function pickTimelineAnchorCard(
+  packIdsOrId: string | string[],
+  customPool: RoomTrackInput[],
+  usedTrackKeys: Set<string>,
+): TimelineCardItem {
+  const fullPool = getPoolForPack(packIdsOrId, customPool);
+  let dated = getTimelineEligibleTracks(fullPool as CatalogTrack[]);
+  if (dated.length < 2) {
+    dated = getTimelineEligibleTracks(TRACK_CATALOG);
+  }
+  const fresh = dated.filter((t) => !usedTrackKeys.has(getTrackKey(t)));
+  const candidates = fresh.length > 0 ? fresh : dated;
+  const pick = candidates[Math.floor(Math.random() * candidates.length)];
+  usedTrackKeys.add(getTrackKey(pick));
+  return {
+    id: pick.id,
+    title: cleanTrackTitle(pick.title),
+    artistName: pick.artistName,
+    artworkUrl: pick.artworkUrl,
+    releaseYear: pick.releaseYear,
+  };
+}
+
 export async function resolveNextRoundTrack(
   packIdsOrId: string | string[],
   customPool: RoomTrackInput[],
   usedTrackKeys: Set<string>,
+  options?: ResolveRoundOptions,
 ): Promise<ResolvedRoundTrack | null> {
-  const fullPool = getPoolForPack(packIdsOrId, customPool);
+  let fullPool = getPoolForPack(packIdsOrId, customPool);
   if (fullPool.length === 0) return null;
+
+  if (options?.requireReleaseYear) {
+    const dated = getTimelineEligibleTracks(fullPool as CatalogTrack[]);
+    fullPool = dated.length >= 2 ? dated : getTimelineEligibleTracks(TRACK_CATALOG);
+  }
 
   const freshPool = fullPool.filter((track) => !usedTrackKeys.has(getTrackKey(track)));
   const candidates = shuffleInPlace([...(freshPool.length > 0 ? freshPool : fullPool)]);
@@ -111,17 +150,35 @@ export async function resolveNextRoundTrack(
         pick.id,
         `${pick.title} ${pick.artistName}`,
       );
+      const trackInfo: RevealedTrackInfo = {
+        id: resolved.trackId || pick.id,
+        title: cleanTrackTitle(resolved.trackName || pick.title),
+        trackName: resolved.trackName || pick.trackName,
+        artistName: resolved.artistName || pick.artistName,
+        albumName: resolved.albumName || pick.albumName,
+        artworkUrl: resolved.artworkUrl || pick.artworkUrl,
+        appleMusicUrl: resolved.appleMusicUrl,
+        releaseYear: (pick as CatalogTrack).releaseYear,
+      };
+
+      const artistChoices = options?.includeArtistChoices
+        ? buildArtistChoices(
+            {
+              ...(pick as CatalogTrack),
+              title: trackInfo.title,
+              trackName: trackInfo.trackName,
+              artistName: trackInfo.artistName,
+              category: (pick as CatalogTrack).category ?? 'modern-bollywood',
+            },
+            fullPool.length >= 4 ? (fullPool as CatalogTrack[]) : TRACK_CATALOG,
+            4,
+          )
+        : undefined;
+
       return {
         previewUrl: resolved.previewUrl,
-        track: {
-          id: resolved.trackId || pick.id,
-          title: cleanTrackTitle(resolved.trackName || pick.title),
-          trackName: resolved.trackName || pick.trackName,
-          artistName: resolved.artistName || pick.artistName,
-          albumName: resolved.albumName || pick.albumName,
-          artworkUrl: resolved.artworkUrl || pick.artworkUrl,
-          appleMusicUrl: resolved.appleMusicUrl,
-        },
+        track: trackInfo,
+        artistChoices,
       };
     } catch {
       // Skip tracks that fail iTunes lookup/preview and try next shuffled candidate

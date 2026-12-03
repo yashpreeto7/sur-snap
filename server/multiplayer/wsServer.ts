@@ -101,6 +101,19 @@ export function createMultiplayerRuntime(): MultiplayerRuntime {
             roomManager.submitGuess(playerId, msg.roundIndex, msg.candidate);
           }
           break;
+        case 'submit_artist_choice':
+          if (typeof msg.choiceIndex === 'number') {
+            roomManager.submitArtistChoice(playerId, msg.roundIndex, msg.choiceIndex);
+          }
+          break;
+        case 'submit_timeline_slot':
+          if (typeof msg.slotIndex === 'number') {
+            roomManager.submitTimelineSlot(playerId, msg.roundIndex, msg.slotIndex);
+          }
+          break;
+        case 'switch_team':
+          roomManager.switchTeam(playerId, msg.team);
+          break;
         case 'player_skip':
           roomManager.playerSkip(playerId, msg.roundIndex);
           break;

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { ATTEMPT_DURATIONS, type GuessStatus } from '../../src/types/game.ts';
+import { ATTEMPT_DURATIONS, type CatalogTrack, type GuessStatus, type SnippetOrigin } from '../../src/types/game.ts';
 import {
   BUZZ_TIME_PRESETS,
   MAX_ROOM_PLAYERS,
@@ -16,10 +16,15 @@ import {
   type RoomSettingsInput,
   type RoomTrackInput,
   type ServerWsMessage,
+  type TeamId,
+  type TimelineCardItem,
 } from '../../src/types/multiplayer.ts';
+import { buildArtistChoices } from '../../src/utils/artistQuizEngine.ts';
 import { evaluateGuess } from '../../src/utils/matching.ts';
 import { normalizePackIds } from '../../src/utils/packSelection.ts';
+import { evaluateTimelinePlacement, type TimelineTrack } from '../../src/utils/timelineEngine.ts';
 import {
+  pickTimelineAnchorCard,
   resolveNextRoundTrack,
   sanitizeCustomTracks,
   type ResolvedRoundTrack,
@@ -44,16 +49,21 @@ interface InternalPlayer {
   score: number;
   isHost: boolean;
   connected: boolean;
+  team?: TeamId;
   roundStatus: PlayerRoundStatus;
   attemptIndex: number;
   stepGuessed: boolean;
   roundPointsDelta: number;
   joinedAt: number;
+  timelineCards: TimelineCardItem[];
+  pendingTimelineCorrect?: boolean;
 }
 
 export interface InternalRoom {
   code: string;
   isPublic: boolean;
+  teamMode: boolean;
+  snippetOrigin: SnippetOrigin;
   mode: RoomMode;
   packId: string;
   packIds: string[];
@@ -73,6 +83,7 @@ export interface InternalRoom {
   usedTrackKeys: Set<string>;
   currentRoundData: ResolvedRoundTrack | null;
   lastRevealedTrack: ResolvedRoundTrack['track'] | null;
+  timelineAnchor: TimelineCardItem | null;
   notice: string | null;
   players: Map<string, InternalPlayer>;
   activeTimer: ReturnType<typeof setTimeout> | null;
@@ -96,8 +107,30 @@ function clampRoundCount(raw: number): number {
 }
 
 function normalizeMode(raw: string): RoomMode {
-  if (raw === 'speed-race' || raw === 'buzz-in') return raw;
+  if (
+    raw === 'speed-race' ||
+    raw === 'buzz-in' ||
+    raw === 'artist-blitz' ||
+    raw === 'song-timeline'
+  ) {
+    return raw;
+  }
   return 'classic-sync';
+}
+
+function normalizeSnippetOrigin(raw?: string): SnippetOrigin {
+  return raw === 'hook' ? 'hook' : 'intro';
+}
+
+function assignBalancedTeam(room: InternalRoom): TeamId {
+  let cyanCount = 0;
+  let amberCount = 0;
+  for (const p of room.players.values()) {
+    if (!p.connected) continue;
+    if (p.team === 'amber') amberCount += 1;
+    else if (p.team === 'cyan') cyanCount += 1;
+  }
+  return cyanCount <= amberCount ? 'cyan' : 'amber';
 }
 
 function normalizeStepTimerSec(raw?: number): number {
@@ -126,9 +159,11 @@ function buildPublicState(room: InternalRoom, now: number): PublicRoomState {
     score: p.score,
     isHost: p.isHost,
     connected: p.connected,
+    team: room.teamMode ? p.team ?? 'cyan' : undefined,
     roundStatus: p.roundStatus,
     attemptIndex: p.attemptIndex,
     roundPointsDelta: p.roundPointsDelta,
+    timelineCards: room.mode === 'song-timeline' ? p.timelineCards : undefined,
   }));
 
   const audioUrl =
@@ -136,9 +171,19 @@ function buildPublicState(room: InternalRoom, now: number): PublicRoomState {
       ? `/api/rooms/${room.code}/audio/${room.currentRound}?g=${room.roundGeneration}`
       : null;
 
+  const artistChoices =
+    room.mode === 'artist-blitz' &&
+    room.currentRoundData?.artistChoices &&
+    room.phase !== 'lobby' &&
+    room.phase !== 'finished'
+      ? room.currentRoundData.artistChoices.map((c) => c.label)
+      : null;
+
   return {
     code: room.code,
     isPublic: room.isPublic,
+    teamMode: room.teamMode,
+    snippetOrigin: room.snippetOrigin,
     mode: room.mode,
     packId: room.packId,
     packIds: room.packIds,
@@ -154,6 +199,8 @@ function buildPublicState(room: InternalRoom, now: number): PublicRoomState {
     serverNow: now,
     audioUrl,
     buzzedPlayerId: room.buzzedPlayerId,
+    artistChoices,
+    timelineAnchor: room.mode === 'song-timeline' ? room.timelineAnchor : null,
     players,
     revealedTrack: showRevealed ? room.lastRevealedTrack : null,
     notice: room.notice,
@@ -197,6 +244,8 @@ export class RoomManager {
       code: room.code,
       hostName: host?.name ?? 'Host',
       mode: room.mode,
+      teamMode: room.teamMode,
+      snippetOrigin: room.snippetOrigin,
       packId: room.packId,
       packIds: room.packIds,
       packName: room.packName,
@@ -244,6 +293,7 @@ export class RoomManager {
         code: room.code,
         hostName: host?.name ?? 'Host',
         mode: room.mode,
+        teamMode: room.teamMode,
         packName: room.packName,
         roundCount: room.roundCount,
         playerCount: connected.length,
@@ -350,6 +400,8 @@ export class RoomManager {
     const room: InternalRoom = {
       code,
       isPublic: Boolean(settings.isPublic),
+      teamMode: Boolean(settings.teamMode),
+      snippetOrigin: normalizeSnippetOrigin(settings.snippetOrigin),
       mode: normalizeMode(settings.mode),
       packId,
       packIds,
@@ -369,6 +421,7 @@ export class RoomManager {
       usedTrackKeys: new Set<string>(),
       currentRoundData: null,
       lastRevealedTrack: null,
+      timelineAnchor: null,
       notice: null,
       players: new Map(),
       activeTimer: null,
@@ -382,11 +435,13 @@ export class RoomManager {
       score: 0,
       isHost: true,
       connected: true,
+      team: 'cyan',
       roundStatus: 'idle',
       attemptIndex: 0,
       stepGuessed: false,
       roundPointsDelta: 0,
       joinedAt: now,
+      timelineCards: [],
     });
 
     this.rooms.set(code, room);
@@ -491,11 +546,13 @@ export class RoomManager {
       score: 0,
       isHost: !hasConnectedHost,
       connected: true,
+      team: assignBalancedTeam(room),
       roundStatus: 'idle',
       attemptIndex: 0,
       stepGuessed: false,
       roundPointsDelta: 0,
       joinedAt: now,
+      timelineCards: [],
     });
 
     this.playerRoomIndex.set(playerId, code);
@@ -539,6 +596,19 @@ export class RoomManager {
     if (settings.isPublic !== undefined) {
       room.isPublic = Boolean(settings.isPublic);
     }
+    if (settings.teamMode !== undefined) {
+      room.teamMode = Boolean(settings.teamMode);
+      if (room.teamMode) {
+        for (const p of room.players.values()) {
+          if (!p.team) {
+            p.team = assignBalancedTeam(room);
+          }
+        }
+      }
+    }
+    if (settings.snippetOrigin !== undefined) {
+      room.snippetOrigin = normalizeSnippetOrigin(settings.snippetOrigin);
+    }
     if (customTracks !== undefined) {
       room.customTracks = sanitizeCustomTracks(customTracks);
     }
@@ -571,12 +641,38 @@ export class RoomManager {
     room.notice = null;
     room.currentRound = 0;
 
+    if (room.mode === 'song-timeline') {
+      const anchor = pickTimelineAnchorCard(room.packIds, room.customTracks, room.usedTrackKeys);
+      room.timelineAnchor = anchor;
+      for (const player of room.players.values()) {
+        player.timelineCards = [anchor];
+        player.pendingTimelineCorrect = undefined;
+      }
+    } else {
+      room.timelineAnchor = null;
+      for (const player of room.players.values()) {
+        player.timelineCards = [];
+        player.pendingTimelineCorrect = undefined;
+      }
+    }
+
     const hasBuiltinPack = room.packIds.some((id) => !id.startsWith('custom:'));
     const onlyCustom = room.packIds.length > 0 && !hasBuiltinPack;
     const availableCustomCount = onlyCustom ? room.customTracks.length : room.roundCount;
     room.totalRounds = Math.max(1, Math.min(room.roundCount, availableCustomCount || room.roundCount));
 
     await this.beginRound(room, 0);
+  }
+
+  switchTeam(playerId: string, team: TeamId): void {
+    if (team !== 'cyan' && team !== 'amber') return;
+    const room = this.getRoomForPlayer(playerId);
+    if (!room || room.phase !== 'lobby' || !room.teamMode) return;
+    const player = room.players.get(playerId);
+    if (!player || !player.connected) return;
+    player.team = team;
+    this.touchIdleTimer(room);
+    this.broadcastRoom(room);
   }
 
   markRoundReady(playerId: string, roundIndex: number): void {
@@ -739,6 +835,120 @@ export class RoomManager {
     this.checkRaceCompletion(room);
   }
 
+  submitArtistChoice(playerId: string, roundIndex: number, choiceIndex: number): void {
+    const room = this.getRoomForPlayer(playerId);
+    if (
+      !room ||
+      room.mode !== 'artist-blitz' ||
+      room.phase !== 'playing' ||
+      room.currentRound !== roundIndex ||
+      !room.currentRoundData
+    ) {
+      return;
+    }
+
+    const player = room.players.get(playerId);
+    if (!player || !player.connected || player.roundStatus !== 'guessing') return;
+
+    const choices = room.currentRoundData.artistChoices ?? [];
+    if (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex >= choices.length) {
+      return;
+    }
+
+    this.touchIdleTimer(room);
+    const picked = choices[choiceIndex];
+    const now = this.nowFn();
+
+    if (picked.isCorrect) {
+      const base = room.stepIndex === 0 ? 250 : 150;
+      const speedBonus =
+        room.stepTimerSec > 0 && room.phaseEndsAt
+          ? Math.round(
+              Math.max(0, Math.min(1, (room.phaseEndsAt - now) / (room.stepTimerSec * 1000))) * 75,
+            )
+          : 0;
+      const pts = base + speedBonus;
+      player.score += pts;
+      player.roundPointsDelta = pts;
+      player.roundStatus = 'solved';
+      player.stepGuessed = true;
+
+      this.sendDirect(playerId, {
+        type: 'guess_feedback',
+        roundIndex,
+        status: 'correct',
+        message: `Spot on! +${pts} pts`,
+        pointsAwarded: pts,
+      });
+    } else {
+      player.roundStatus = 'locked-out';
+      player.stepGuessed = true;
+
+      this.sendDirect(playerId, {
+        type: 'guess_feedback',
+        roundIndex,
+        status: 'wrong',
+        message: `Wrong artist (${picked.label}) — waiting for reveal.`,
+        pointsAwarded: 0,
+        lockedOut: true,
+      });
+    }
+
+    this.checkArtistBlitzCompletionOrAdvance(room);
+  }
+
+  submitTimelineSlot(playerId: string, roundIndex: number, slotIndex: number): void {
+    const room = this.getRoomForPlayer(playerId);
+    if (
+      !room ||
+      room.mode !== 'song-timeline' ||
+      room.phase !== 'playing' ||
+      room.currentRound !== roundIndex ||
+      !room.currentRoundData
+    ) {
+      return;
+    }
+
+    const player = room.players.get(playerId);
+    if (!player || !player.connected || player.pendingTimelineCorrect !== undefined) return;
+    if (!Number.isInteger(slotIndex) || slotIndex < 0) return;
+
+    this.touchIdleTimer(room);
+
+    const mysteryTrack: TimelineTrack = {
+      id: room.currentRoundData.track.id,
+      title: room.currentRoundData.track.title,
+      trackName: room.currentRoundData.track.trackName,
+      artistName: room.currentRoundData.track.artistName,
+      albumName: room.currentRoundData.track.albumName,
+      artworkUrl: room.currentRoundData.track.artworkUrl,
+      category: 'modern-bollywood',
+      releaseYear: room.currentRoundData.track.releaseYear ?? 2015,
+    };
+
+    const currentTimeline: TimelineTrack[] = player.timelineCards.map((c) => ({
+      ...c,
+      trackName: c.title,
+      albumName: '',
+      category: 'modern-bollywood',
+    }));
+
+    const result = evaluateTimelinePlacement(currentTimeline, mysteryTrack, slotIndex);
+    player.pendingTimelineCorrect = result.correct;
+    player.stepGuessed = true;
+    player.roundStatus = 'ready';
+
+    this.sendDirect(playerId, {
+      type: 'guess_feedback',
+      roundIndex,
+      status: 'skipped',
+      message: 'Placement locked! Waiting on other players before reveal...',
+      pointsAwarded: 0,
+    });
+
+    this.checkTimelineCompletion(room);
+  }
+
   playerSkip(playerId: string, roundIndex: number): void {
     const room = this.getRoomForPlayer(playerId);
     if (!room || room.currentRound !== roundIndex || room.phase !== 'playing') return;
@@ -748,11 +958,20 @@ export class RoomManager {
 
     this.touchIdleTimer(room);
 
-    if (room.mode === 'classic-sync' || room.mode === 'buzz-in') {
+    if (room.mode === 'classic-sync' || room.mode === 'buzz-in' || room.mode === 'artist-blitz') {
       if (player.stepGuessed) return;
       player.stepGuessed = true;
       player.roundStatus = 'skipped';
       this.maybeAdvanceSyncStep(room);
+      return;
+    }
+
+    if (room.mode === 'song-timeline') {
+      if (player.pendingTimelineCorrect !== undefined) return;
+      player.pendingTimelineCorrect = false;
+      player.stepGuessed = true;
+      player.roundStatus = 'skipped';
+      this.checkTimelineCompletion(room);
       return;
     }
 
@@ -844,7 +1063,7 @@ export class RoomManager {
       return;
     }
 
-    if (room.mode === 'speed-race') {
+    if (room.mode === 'speed-race' || room.mode === 'song-timeline') {
       room.notice = 'Host skipped ahead to reveal.';
       this.enterRoundReveal(room);
       return;
@@ -886,31 +1105,7 @@ export class RoomManager {
       return;
     }
 
-    if (room.phase === 'buzz-window' && room.buzzedPlayerId === targetPlayerId) {
-      this.resumeAfterFailedBuzz(room);
-      return;
-    }
-
-    if (room.phase === 'loading-round') {
-      const allReady = [...room.players.values()]
-        .filter((p) => p.connected)
-        .every((p) => p.roundStatus === 'ready');
-      if (allReady && room.currentRoundData) {
-        this.enterPlayingPhase(room);
-        return;
-      }
-    } else if (room.phase === 'playing') {
-      if (room.mode === 'classic-sync' || room.mode === 'buzz-in') {
-        this.maybeAdvanceSyncStep(room);
-        return;
-      }
-      if (room.mode === 'speed-race') {
-        this.checkRaceCompletion(room);
-        return;
-      }
-    }
-
-    this.broadcastRoom(room);
+    this.reconcileActivePhaseAfterPlayerChange(room, targetPlayerId);
   }
 
   playAgain(playerId: string): void {
@@ -926,6 +1121,7 @@ export class RoomManager {
     room.buzzedPlayerId = null;
     room.currentRoundData = null;
     room.lastRevealedTrack = null;
+    room.timelineAnchor = null;
     room.notice = null;
 
     for (const [id, player] of room.players.entries()) {
@@ -938,6 +1134,8 @@ export class RoomManager {
         player.attemptIndex = 0;
         player.stepGuessed = false;
         player.roundPointsDelta = 0;
+        player.timelineCards = [];
+        player.pendingTimelineCorrect = undefined;
       }
     }
 
@@ -964,23 +1162,7 @@ export class RoomManager {
       return;
     }
 
-    if (room.phase === 'buzz-window' && room.buzzedPlayerId === playerId) {
-      this.resumeAfterFailedBuzz(room);
-      return;
-    }
-
-    if (room.phase === 'playing') {
-      if (room.mode === 'classic-sync' || room.mode === 'buzz-in') {
-        this.maybeAdvanceSyncStep(room);
-        return;
-      }
-      if (room.mode === 'speed-race') {
-        this.checkRaceCompletion(room);
-        return;
-      }
-    }
-
-    this.broadcastRoom(room);
+    this.reconcileActivePhaseAfterPlayerChange(room, playerId);
   }
 
   handleDisconnect(playerId: string): void {
@@ -1006,7 +1188,11 @@ export class RoomManager {
       return;
     }
 
-    if (room.phase === 'buzz-window' && room.buzzedPlayerId === playerId) {
+    this.reconcileActivePhaseAfterPlayerChange(room, playerId);
+  }
+
+  private reconcileActivePhaseAfterPlayerChange(room: InternalRoom, departedPlayerId: string): void {
+    if (room.phase === 'buzz-window' && room.buzzedPlayerId === departedPlayerId) {
       this.resumeAfterFailedBuzz(room);
       return;
     }
@@ -1022,6 +1208,14 @@ export class RoomManager {
     } else if (room.phase === 'playing') {
       if (room.mode === 'classic-sync' || room.mode === 'buzz-in') {
         this.maybeAdvanceSyncStep(room);
+        return;
+      }
+      if (room.mode === 'artist-blitz') {
+        this.checkArtistBlitzCompletionOrAdvance(room);
+        return;
+      }
+      if (room.mode === 'song-timeline') {
+        this.checkTimelineCompletion(room);
         return;
       }
       if (room.mode === 'speed-race') {
@@ -1081,17 +1275,37 @@ export class RoomManager {
       player.attemptIndex = 0;
       player.stepGuessed = false;
       player.roundPointsDelta = 0;
+      player.pendingTimelineCorrect = undefined;
     }
 
     this.broadcastRoom(room);
 
-    const resolved = await this.trackResolver(room.packIds, room.customTracks, room.usedTrackKeys);
+    const resolved = await this.trackResolver(room.packIds, room.customTracks, room.usedTrackKeys, {
+      requireReleaseYear: room.mode === 'song-timeline',
+      includeArtistChoices: room.mode === 'artist-blitz',
+    });
     if (!this.rooms.has(room.code) || room.roundGeneration !== gen) return;
 
     if (!resolved) {
       room.notice = 'Could not load a playable preview for this round; skipping ahead.';
       await this.advanceFromReveal(room);
       return;
+    }
+
+    if (room.mode === 'artist-blitz' && (!resolved.artistChoices || resolved.artistChoices.length < 2)) {
+      resolved.artistChoices = buildArtistChoices(
+        {
+          id: resolved.track.id,
+          title: resolved.track.title,
+          trackName: resolved.track.trackName,
+          artistName: resolved.track.artistName,
+          albumName: resolved.track.albumName,
+          artworkUrl: resolved.track.artworkUrl,
+          category: 'modern-bollywood',
+        } satisfies CatalogTrack,
+        [],
+        4,
+      );
     }
 
     room.currentRoundData = resolved;
@@ -1167,7 +1381,14 @@ export class RoomManager {
   }
 
   private advanceStepOrReveal(room: InternalRoom): void {
-    if (room.stepIndex + 1 >= TOTAL_STEPS) {
+    const maxSteps =
+      room.mode === 'artist-blitz'
+        ? 2
+        : room.mode === 'song-timeline'
+          ? 1
+          : TOTAL_STEPS;
+
+    if (room.stepIndex + 1 >= maxSteps) {
       this.enterRoundReveal(room);
       return;
     }
@@ -1175,12 +1396,40 @@ export class RoomManager {
     room.stepIndex += 1;
     for (const player of room.players.values()) {
       player.stepGuessed = false;
-      if (player.connected && player.roundStatus !== 'solved') {
+      if (
+        player.connected &&
+        player.roundStatus !== 'solved' &&
+        !(room.mode === 'artist-blitz' && player.roundStatus === 'locked-out')
+      ) {
         player.roundStatus = 'guessing';
       }
     }
 
     this.scheduleStepWindow(room, room.stepTimerSec === 0 ? null : room.stepTimerSec * 1000);
+    this.broadcastRoom(room);
+  }
+
+  private checkArtistBlitzCompletionOrAdvance(room: InternalRoom): void {
+    const connected = [...room.players.values()].filter((p) => p.connected);
+    if (
+      connected.length > 0 &&
+      connected.every((p) => p.roundStatus === 'solved' || p.roundStatus === 'locked-out')
+    ) {
+      this.enterRoundReveal(room);
+      return;
+    }
+    this.maybeAdvanceSyncStep(room);
+  }
+
+  private checkTimelineCompletion(room: InternalRoom): void {
+    const connected = [...room.players.values()].filter((p) => p.connected);
+    if (
+      connected.length > 0 &&
+      connected.every((p) => p.pendingTimelineCorrect !== undefined)
+    ) {
+      this.enterRoundReveal(room);
+      return;
+    }
     this.broadcastRoom(room);
   }
 
@@ -1261,6 +1510,34 @@ export class RoomManager {
 
   private enterRoundReveal(room: InternalRoom): void {
     this.clearActiveTimer(room);
+
+    if (room.mode === 'song-timeline' && room.currentRoundData) {
+      const revealed = room.currentRoundData.track;
+      const actualYear = revealed.releaseYear ?? 2015;
+      const newCard: TimelineCardItem = {
+        id: revealed.id,
+        title: revealed.title,
+        artistName: revealed.artistName,
+        artworkUrl: revealed.artworkUrl,
+        releaseYear: actualYear,
+      };
+      for (const player of room.players.values()) {
+        if (player.pendingTimelineCorrect === true) {
+          const pts = 200 + player.timelineCards.length * 20;
+          player.score += pts;
+          player.roundPointsDelta = pts;
+          player.roundStatus = 'solved';
+          const merged = [...player.timelineCards, newCard];
+          merged.sort((a, b) => a.releaseYear - b.releaseYear || a.id - b.id);
+          player.timelineCards = merged;
+        } else if (player.connected) {
+          player.roundStatus = 'wrong';
+          player.roundPointsDelta = 0;
+        }
+        player.pendingTimelineCorrect = undefined;
+      }
+    }
+
     room.phase = 'round-reveal';
     room.buzzedPlayerId = null;
     room.lastRevealedTrack = room.currentRoundData ? room.currentRoundData.track : null;

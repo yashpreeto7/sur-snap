@@ -59,7 +59,7 @@ import {
 import {
   ATTEMPT_DURATIONS,
   MAX_PREVIEW_SECONDS,
-  getSnippetStartOffset,
+  getSnippetPlaybackWindow,
   type AppMode,
   type CatalogTrack,
   type CategoryId,
@@ -251,11 +251,31 @@ export function App() {
     }
   });
 
+  const [soloHookMode, setSoloHookMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('sursnap_hook_mode_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
   const handleToggleCheckpoint = useCallback(() => {
     setPlayFromCheckpoint((prev) => {
       const next = !prev;
       try {
         localStorage.setItem('sursnap_checkpoint_playback_v1', String(next));
+      } catch {
+        // Ignore storage failures
+      }
+      return next;
+    });
+  }, []);
+
+  const handleToggleSoloHookMode = useCallback(() => {
+    setSoloHookMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('sursnap_hook_mode_v1', String(next));
       } catch {
         // Ignore storage failures
       }
@@ -579,26 +599,31 @@ export function App() {
     (stepIdx: number) => {
       if (!audioBuffer || phase === 'loading' || phase === 'error') return;
       const isRoundOver = phase === 'won' || phase === 'lost';
-      const duration = isRoundOver
-        ? MAX_PREVIEW_SECONDS
-        : ATTEMPT_DURATIONS[stepIdx] ?? ATTEMPT_DURATIONS[0];
-      const startOffset = isRoundOver
-        ? 0
-        : getSnippetStartOffset(stepIdx, playFromCheckpoint);
+      const win = isRoundOver
+        ? {
+            startSec: 0,
+            endSec: Math.min(MAX_PREVIEW_SECONDS, audioBuffer.duration),
+          }
+        : getSnippetPlaybackWindow(
+            stepIdx,
+            playFromCheckpoint,
+            soloHookMode ? 'hook' : 'intro',
+            audioBuffer.duration,
+          );
 
       setIsPlaying(true);
       void getEngine().playSnippet(
         audioBuffer,
-        duration,
+        win.endSec,
         (elapsed) => setElapsedSec(elapsed),
         () => {
           setIsPlaying(false);
           setElapsedSec(0);
         },
-        startOffset,
+        win.startSec,
       );
     },
-    [audioBuffer, getEngine, phase, playFromCheckpoint],
+    [audioBuffer, getEngine, phase, playFromCheckpoint, soloHookMode],
   );
 
   const handleTogglePlay = useCallback(() => {
@@ -1613,6 +1638,13 @@ export function App() {
                       artistName: suggestion.artistName,
                     })
                   }
+                  onSubmitArtistChoice={(roundIdx, choiceIndex) =>
+                    getMpClient().submitArtistChoice(roundIdx, choiceIndex)
+                  }
+                  onSubmitTimelineSlot={(roundIdx, slotIndex) =>
+                    getMpClient().submitTimelineSlot(roundIdx, slotIndex)
+                  }
+                  onSwitchTeam={(team) => getMpClient().switchTeam(team)}
                   onSkipStep={(roundIdx) => getMpClient().skipStep(roundIdx)}
                   onHostForceSkip={(roundIdx) => getMpClient().hostForceSkip(roundIdx)}
                   onKickPlayer={(targetPlayerId) => getMpClient().kickPlayer(targetPlayerId)}
@@ -1658,10 +1690,13 @@ export function App() {
               isPlaying={isPlaying}
               elapsedSec={elapsedSec}
               playFromCheckpoint={playFromCheckpoint}
+              hookMode={soloHookMode}
+              bufferDurationSec={audioBuffer?.duration ?? MAX_PREVIEW_SECONDS}
               errorMessage={errorMessage}
               onSelectStep={handleSelectStepTile}
               onTogglePlay={handleTogglePlay}
               onToggleCheckpoint={handleToggleCheckpoint}
+              onToggleHookMode={handleToggleSoloHookMode}
               onSkip={handleSkip}
               onGiveUp={handleGiveUp}
               onRetry={handleNextSong}

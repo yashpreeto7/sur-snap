@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   FastForward,
+  Flame,
   Globe,
   Lock,
   LogOut,
@@ -34,10 +35,11 @@ import type { GuessFeedbackEvent } from '../../services/multiplayerClient';
 import {
   ATTEMPT_DURATIONS,
   MAX_PREVIEW_SECONDS,
-  getSnippetStartOffset,
+  getSnippetPlaybackWindow,
   type CatalogTrack,
   type CustomPlaylist,
   type SearchSuggestion,
+  type SnippetOrigin,
 } from '../../types/game';
 import {
   BUZZ_TIME_PRESETS,
@@ -48,7 +50,9 @@ import {
   type RoomMode,
   type RoomSettingsInput,
   type RoomTrackInput,
+  type TeamId,
 } from '../../types/multiplayer';
+import { describeTimelineSlotLabel } from '../../utils/timelineEngine';
 import { GuessInput } from '../GuessInput';
 
 interface MultiplayerRoomViewProps {
@@ -64,6 +68,9 @@ interface MultiplayerRoomViewProps {
   onStartMatch: () => void;
   onRoundReady: (roundIndex: number) => void;
   onSubmitGuess: (roundIndex: number, suggestion: SearchSuggestion) => void;
+  onSubmitArtistChoice: (roundIndex: number, choiceIndex: number) => void;
+  onSubmitTimelineSlot: (roundIndex: number, slotIndex: number) => void;
+  onSwitchTeam: (team: TeamId) => void;
   onSkipStep: (roundIndex: number) => void;
   onHostForceSkip: (roundIndex: number) => void;
   onKickPlayer: (targetPlayerId: string) => void;
@@ -78,7 +85,20 @@ const MODE_LABELS: Record<RoomMode, string> = {
   'classic-sync': 'Classic Sync',
   'speed-race': 'Speed Race',
   'buzz-in': 'Buzz-In',
+  'artist-blitz': 'Artist Blitz',
+  'song-timeline': 'Song Timeline',
 };
+
+function getAttemptIdxForRoomStep(
+  mode: RoomMode,
+  stepIndex: number,
+  raceSelectedStep: number,
+): number {
+  if (mode === 'speed-race') return Math.min(5, raceSelectedStep);
+  if (mode === 'artist-blitz') return stepIndex === 0 ? 2 : 3;
+  if (mode === 'song-timeline') return 4;
+  return Math.min(5, stepIndex);
+}
 
 function legacyCopyText(text: string): boolean {
   const previousFocus = document.activeElement as HTMLElement | null;
@@ -202,7 +222,7 @@ function renderPlayerStatusBadge(player: PublicRoomPlayer) {
     case 'ready':
       return (
         <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-cyanNeon-500/15 border border-cyanNeon-400/35 text-cyanNeon-300">
-          Ready
+          Locked / Ready
         </span>
       );
     default:
@@ -227,6 +247,9 @@ export function MultiplayerRoomView({
   onStartMatch,
   onRoundReady,
   onSubmitGuess,
+  onSubmitArtistChoice,
+  onSubmitTimelineSlot,
+  onSwitchTeam,
   onSkipStep,
   onHostForceSkip,
   onKickPlayer,
@@ -361,14 +384,14 @@ export function MultiplayerRoomView({
   }, [room.phase, audioEngine]);
 
   const playDuration = useCallback(
-    (durationSec: number, startOffsetSec = 0) => {
+    (endSec: number, startOffsetSec = 0) => {
       if (!audioBuffer) return;
       setIsPlaying(true);
       setElapsedSec(startOffsetSec);
       void audioEngine
         .playSnippet(
           audioBuffer,
-          durationSec,
+          endSec,
           (elapsed) => setElapsedSec(elapsed),
           () => {
             setIsPlaying(false);
@@ -386,17 +409,20 @@ export function MultiplayerRoomView({
   // Auto-play newly unlocked snippet step in synchronized modes
   useEffect(() => {
     if (room.phase !== 'playing' || !audioBuffer) return;
-    if (room.mode !== 'classic-sync' && room.mode !== 'buzz-in') return;
+    if (room.mode === 'speed-race') return;
     const key = `${room.currentRound}:${room.stepIndex}`;
     if (lastAutoPlayedKeyRef.current === key) return;
     lastAutoPlayedKeyRef.current = key;
 
     const timer = window.setTimeout(() => {
-      const idx = Math.min(5, room.stepIndex);
-      playDuration(
-        ATTEMPT_DURATIONS[idx] ?? 1,
-        getSnippetStartOffset(idx, playFromCheckpoint),
+      const attemptIdx = getAttemptIdxForRoomStep(room.mode, room.stepIndex, 0);
+      const win = getSnippetPlaybackWindow(
+        attemptIdx,
+        playFromCheckpoint,
+        room.snippetOrigin,
+        audioBuffer.duration,
       );
+      playDuration(win.endSec, win.startSec);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [
@@ -404,6 +430,7 @@ export function MultiplayerRoomView({
     room.mode,
     room.currentRound,
     room.stepIndex,
+    room.snippetOrigin,
     audioBuffer,
     playDuration,
     playFromCheckpoint,
@@ -424,17 +451,17 @@ export function MultiplayerRoomView({
       return;
     }
     if (room.phase === 'round-reveal' || room.phase === 'finished') {
-      playDuration(MAX_PREVIEW_SECONDS, 0);
+      playDuration(audioBuffer?.duration ?? MAX_PREVIEW_SECONDS, 0);
       return;
     }
-    const idx =
-      room.mode === 'speed-race'
-        ? Math.min(5, raceSelectedStep)
-        : Math.min(5, room.stepIndex);
-    playDuration(
-      ATTEMPT_DURATIONS[idx] ?? 1,
-      getSnippetStartOffset(idx, playFromCheckpoint),
+    const attemptIdx = getAttemptIdxForRoomStep(room.mode, room.stepIndex, raceSelectedStep);
+    const win = getSnippetPlaybackWindow(
+      attemptIdx,
+      playFromCheckpoint,
+      room.snippetOrigin,
+      audioBuffer?.duration ?? MAX_PREVIEW_SECONDS,
     );
+    playDuration(win.endSec, win.startSec);
   };
 
   const handleLobbyPackChange = (nextPackIds: string[], nextPackName: string) => {
@@ -449,10 +476,18 @@ export function MultiplayerRoomView({
         stepTimerSec: room.stepTimerSec,
         buzzTimeSec: room.buzzTimeSec,
         isPublic: room.isPublic,
+        teamMode: room.teamMode,
+        snippetOrigin: room.snippetOrigin,
       },
       customTracks,
     );
   };
+
+  const activeAttemptIdx = getAttemptIdxForRoomStep(room.mode, room.stepIndex, raceSelectedStep);
+  const activeDurationSec =
+    room.phase === 'round-reveal'
+      ? MAX_PREVIEW_SECONDS
+      : ATTEMPT_DURATIONS[activeAttemptIdx] ?? 15;
 
   const canCurrentPlayerGuess = (() => {
     if (!myPlayer) return false;
@@ -461,22 +496,26 @@ export function MultiplayerRoomView({
       return room.phase === 'buzz-window' && room.buzzedPlayerId === myPlayer.id;
     }
     if (room.phase !== 'playing') return false;
-    if (room.mode === 'classic-sync') {
+    if (room.mode === 'classic-sync' || room.mode === 'artist-blitz' || room.mode === 'song-timeline') {
       return (
         myPlayer.roundStatus !== 'skipped' &&
         myPlayer.roundStatus !== 'wrong' &&
-        myPlayer.roundStatus !== 'artist-match'
+        myPlayer.roundStatus !== 'artist-match' &&
+        myPlayer.roundStatus !== 'ready'
       );
     }
     return myPlayer.attemptIndex < ATTEMPT_DURATIONS.length;
   })();
 
-  const activeDurationSec =
-    room.phase === 'round-reveal'
-      ? MAX_PREVIEW_SECONDS
-      : room.mode === 'speed-race'
-        ? ATTEMPT_DURATIONS[Math.min(5, raceSelectedStep)]
-        : ATTEMPT_DURATIONS[Math.min(5, room.stepIndex)];
+  const teamTotals = useMemo(() => {
+    let cyan = 0;
+    let amber = 0;
+    for (const p of room.players) {
+      if (p.team === 'amber') amber += p.score;
+      else cyan += p.score;
+    }
+    return { cyan, amber };
+  }, [room.players]);
 
   const buzzedPlayerName =
     room.players.find((p) => p.id === room.buzzedPlayerId)?.name ?? 'Another player';
@@ -526,6 +565,17 @@ export function MultiplayerRoomView({
           <span className="text-xs font-semibold text-white bg-white/[0.06] border border-white/10 px-2.5 py-1 rounded-lg">
             {MODE_LABELS[room.mode]}
           </span>
+          {room.teamMode && (
+            <span className="text-[11px] font-mono font-semibold text-cyanNeon-200 bg-cyanNeon-500/15 border border-cyanNeon-400/35 px-2 py-0.5 rounded-lg">
+              2 Teams
+            </span>
+          )}
+          {room.snippetOrigin === 'hook' && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-amber-200 bg-amber-500/15 border border-amber-400/35 px-2 py-0.5 rounded-lg">
+              <Flame size={11} aria-hidden="true" />
+              <span>Hook ~14s</span>
+            </span>
+          )}
           <span className="text-xs text-slate-300 truncate max-w-[200px]">
             {room.packName}
           </span>
@@ -613,6 +663,8 @@ export function MultiplayerRoomView({
                             roundCount: room.roundCount,
                             stepTimerSec: room.stepTimerSec,
                             buzzTimeSec: room.buzzTimeSec,
+                            teamMode: room.teamMode,
+                            snippetOrigin: room.snippetOrigin,
                           })
                         }
                         className="px-3 py-2 rounded-lg bg-[#131722] border border-white/10 text-xs text-white"
@@ -620,6 +672,8 @@ export function MultiplayerRoomView({
                         <option value="classic-sync">Classic Sync</option>
                         <option value="speed-race">Speed Race</option>
                         <option value="buzz-in">Buzz-In</option>
+                        <option value="artist-blitz">Artist Blitz</option>
+                        <option value="song-timeline">Song Timeline</option>
                       </select>
                     </div>
 
@@ -772,6 +826,104 @@ export function MultiplayerRoomView({
                       })}
                     </div>
                   </fieldset>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <fieldset className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#131722]/70 border border-white/[0.07] px-3 py-2.5">
+                      <legend className="text-[11px] font-semibold text-slate-300 px-1">
+                        Teams
+                      </legend>
+                      <div className="flex items-center gap-2">
+                        {[
+                          { val: false, label: 'Free-for-All' },
+                          { val: true, label: '2 Teams' },
+                        ].map((opt) => {
+                          const checked = room.teamMode === opt.val;
+                          const tid = `lobby-team-${opt.val ? 'yes' : 'no'}`;
+                          return (
+                            <label
+                              key={tid}
+                              htmlFor={tid}
+                              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
+                                checked
+                                  ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-cyanNeon-200'
+                                  : 'bg-[#090B11] border-white/10 text-slate-400 hover:text-white'
+                              }`}
+                            >
+                              <input
+                                id={tid}
+                                type="radio"
+                                name="lobbyTeamMode"
+                                checked={checked}
+                                onChange={() =>
+                                  onUpdateSettings({
+                                    mode: room.mode,
+                                    packId: room.packId,
+                                    packIds: roomPackIds,
+                                    packName: room.packName,
+                                    roundCount: room.roundCount,
+                                    stepTimerSec: room.stepTimerSec,
+                                    buzzTimeSec: room.buzzTimeSec,
+                                    teamMode: opt.val,
+                                  })
+                                }
+                                className="visually-hidden"
+                              />
+                              <span>{opt.label}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+
+                    <fieldset className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#131722]/70 border border-white/[0.07] px-3 py-2.5">
+                      <legend className="text-[11px] font-semibold text-slate-300 px-1">
+                        Audio Start
+                      </legend>
+                      <div className="flex items-center gap-2">
+                        {(
+                          [
+                            { val: 'intro', label: 'Intro (0s)' },
+                            { val: 'hook', label: 'Hook (~14s)' },
+                          ] as const
+                        ).map((opt) => {
+                          const checked = room.snippetOrigin === opt.val;
+                          const oid = `lobby-origin-${opt.val}`;
+                          return (
+                            <label
+                              key={oid}
+                              htmlFor={oid}
+                              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
+                                checked
+                                  ? 'bg-amber-400/20 border-amber-400 text-amber-200'
+                                  : 'bg-[#090B11] border-white/10 text-slate-400 hover:text-white'
+                              }`}
+                            >
+                              <input
+                                id={oid}
+                                type="radio"
+                                name="lobbyOrigin"
+                                checked={checked}
+                                onChange={() =>
+                                  onUpdateSettings({
+                                    mode: room.mode,
+                                    packId: room.packId,
+                                    packIds: roomPackIds,
+                                    packName: room.packName,
+                                    roundCount: room.roundCount,
+                                    stepTimerSec: room.stepTimerSec,
+                                    buzzTimeSec: room.buzzTimeSec,
+                                    snippetOrigin: opt.val as SnippetOrigin,
+                                  })
+                                }
+                                className="visually-hidden"
+                              />
+                              <span>{opt.label}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  </div>
                 </div>
               ) : (
                 <div className="rounded-xl bg-[#090B11] border border-white/[0.08] p-4 flex flex-wrap gap-4 text-xs text-slate-300">
@@ -799,13 +951,53 @@ export function MultiplayerRoomView({
                       <strong className="text-white">{room.buzzTimeSec}s</strong>
                     </div>
                   )}
+                  <div>
+                    <span className="text-slate-500">Format:</span>{' '}
+                    <strong className="text-white">
+                      {room.teamMode ? '2 Teams (Cyan vs Amber)' : 'Free-for-All'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Clip Start:</span>{' '}
+                    <strong className="text-white">
+                      {room.snippetOrigin === 'hook' ? 'Hook (~14s)' : 'Intro (0s)'}
+                    </strong>
+                  </div>
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-3 pt-1">
-                <p className="text-xs text-slate-400">
-                  {room.players.length} player{room.players.length === 1 ? '' : 's'} connected.
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <p className="text-xs text-slate-400">
+                    {room.players.length} player{room.players.length === 1 ? '' : 's'} connected.
+                  </p>
+                  {room.teamMode && (
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onSwitchTeam('cyan')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition ${
+                          myPlayer?.team !== 'amber'
+                            ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-cyanNeon-200'
+                            : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        Team Cyan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onSwitchTeam('amber')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition ${
+                          myPlayer?.team === 'amber'
+                            ? 'bg-amber-400/20 border-amber-400 text-amber-200'
+                            : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        Team Amber
+                      </button>
+                    </div>
+                  )}
+                </div>
                 {isHost ? (
                   <button
                     type="button"
@@ -829,52 +1021,93 @@ export function MultiplayerRoomView({
             room.phase === 'buzz-window') && (
             <div className="flex flex-col gap-5">
               {/* Snippet Progress Boxes */}
-              <div
-                className="grid grid-cols-6 gap-2 sm:gap-3"
-                role="group"
-                aria-label="Snippet durations"
-              >
-                {ATTEMPT_DURATIONS.map((dur, idx) => {
-                  const unlockedIdx =
-                    room.mode === 'speed-race' ? myPlayer?.attemptIndex ?? 0 : room.stepIndex;
-                  const isUnlocked = idx <= unlockedIdx;
-                  const isActive =
-                    room.mode === 'speed-race' ? idx === raceSelectedStep : idx === room.stepIndex;
+              {room.mode === 'artist-blitz' ? (
+                <div className="grid grid-cols-2 gap-2.5 max-w-sm" role="group" aria-label="Snippet durations">
+                  {[
+                    { step: 0, idx: 2, dur: 3, pts: 250 },
+                    { step: 1, idx: 3, dur: 7, pts: 150 },
+                  ].map((item) => {
+                    const isUnlocked = item.step <= room.stepIndex;
+                    const isActive = item.step === room.stepIndex;
+                    return (
+                      <button
+                        key={item.dur}
+                        type="button"
+                        disabled={!isUnlocked || !audioBuffer}
+                        onClick={() => {
+                          const win = getSnippetPlaybackWindow(
+                            item.idx,
+                            playFromCheckpoint,
+                            room.snippetOrigin,
+                            audioBuffer?.duration ?? MAX_PREVIEW_SECONDS,
+                          );
+                          playDuration(win.endSec, win.startSec);
+                        }}
+                        className={`h-14 rounded-xl border font-mono text-xs font-bold transition flex flex-col items-center justify-center ${
+                          isActive
+                            ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-white shadow-[0_0_20px_-4px_rgba(6,182,212,0.4)]'
+                            : isUnlocked
+                              ? 'bg-[#131722] border-white/15 text-slate-200 hover:border-cyanNeon-400/50 cursor-pointer'
+                              : 'bg-[#0A0C12] border-white/[0.06] text-slate-600 cursor-default'
+                        }`}
+                      >
+                        <span>{item.dur}s</span>
+                        <span className="text-[9px] font-normal text-slate-400">{item.pts} pts</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : room.mode !== 'song-timeline' ? (
+                <div
+                  className="grid grid-cols-6 gap-2 sm:gap-3"
+                  role="group"
+                  aria-label="Snippet durations"
+                >
+                  {ATTEMPT_DURATIONS.map((dur, idx) => {
+                    const unlockedIdx =
+                      room.mode === 'speed-race' ? myPlayer?.attemptIndex ?? 0 : room.stepIndex;
+                    const isUnlocked = idx <= unlockedIdx;
+                    const isActive =
+                      room.mode === 'speed-race' ? idx === raceSelectedStep : idx === room.stepIndex;
 
-                  return (
-                    <button
-                      key={dur}
-                      type="button"
-                      disabled={!isUnlocked || !audioBuffer}
-                      onClick={() => {
-                        if (room.mode === 'speed-race') {
-                          setRacePicked({
-                            round: room.currentRound,
-                            atAttempt: unlockedRaceStep,
-                            step: idx,
-                          });
-                        }
-                        playDuration(
-                          dur,
-                          getSnippetStartOffset(idx, playFromCheckpoint),
-                        );
-                      }}
-                      className={`h-14 rounded-xl border font-mono text-xs font-bold transition flex flex-col items-center justify-center ${
-                        isActive
-                          ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-white shadow-[0_0_20px_-4px_rgba(6,182,212,0.4)]'
-                          : isUnlocked
-                            ? 'bg-[#131722] border-white/15 text-slate-200 hover:border-cyanNeon-400/50 cursor-pointer'
-                            : 'bg-[#0A0C12] border-white/[0.06] text-slate-600 cursor-default'
-                      }`}
-                    >
-                      <span>{dur}s</span>
-                      <span className="text-[9px] font-normal text-slate-400">
-                        {MULTIPLAYER_STEP_POINTS[idx]}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                    return (
+                      <button
+                        key={dur}
+                        type="button"
+                        disabled={!isUnlocked || !audioBuffer}
+                        onClick={() => {
+                          if (room.mode === 'speed-race') {
+                            setRacePicked({
+                              round: room.currentRound,
+                              atAttempt: unlockedRaceStep,
+                              step: idx,
+                            });
+                          }
+                          const win = getSnippetPlaybackWindow(
+                            idx,
+                            playFromCheckpoint,
+                            room.snippetOrigin,
+                            audioBuffer?.duration ?? MAX_PREVIEW_SECONDS,
+                          );
+                          playDuration(win.endSec, win.startSec);
+                        }}
+                        className={`h-14 rounded-xl border font-mono text-xs font-bold transition flex flex-col items-center justify-center ${
+                          isActive
+                            ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-white shadow-[0_0_20px_-4px_rgba(6,182,212,0.4)]'
+                            : isUnlocked
+                              ? 'bg-[#131722] border-white/15 text-slate-200 hover:border-cyanNeon-400/50 cursor-pointer'
+                              : 'bg-[#0A0C12] border-white/[0.06] text-slate-600 cursor-default'
+                        }`}
+                      >
+                        <span>{dur}s</span>
+                        <span className="text-[9px] font-normal text-slate-400">
+                          {MULTIPLAYER_STEP_POINTS[idx]}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
 
               {/* Audio Loader / Player Controls */}
               <div className="rounded-xl bg-[#090B11] border border-white/[0.08] p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -937,27 +1170,41 @@ export function MultiplayerRoomView({
                       <div>
                         <div className="text-xs font-bold text-white">
                           {(() => {
-                            const currentIdx =
-                              room.mode === 'speed-race' ? raceSelectedStep : room.stepIndex;
-                            const startAt = getSnippetStartOffset(currentIdx, playFromCheckpoint);
+                            const win = getSnippetPlaybackWindow(
+                              activeAttemptIdx,
+                              playFromCheckpoint,
+                              room.snippetOrigin,
+                              audioBuffer?.duration ?? MAX_PREVIEW_SECONDS,
+                            );
+                            const relStart = Math.max(
+                              0,
+                              Math.round((win.startSec - win.anchorSec) * 10) / 10,
+                            );
+                            const relElapsed = Math.max(0, elapsedSec - win.anchorSec);
+                            const prefix = room.snippetOrigin === 'hook' ? 'Hook · ' : '';
                             if (effectiveIsPlaying) {
-                              return `Playing ${elapsedSec.toFixed(1)}s / ${activeDurationSec}s${
-                                startAt > 0 ? ` (from ${startAt}s)` : ''
+                              return `${prefix}Playing ${relElapsed.toFixed(1)}s / ${activeDurationSec}s${
+                                relStart > 0 ? ` (from +${relStart}s)` : ''
                               }`;
                             }
-                            return startAt > 0
-                              ? `${startAt}s → ${activeDurationSec}s Snippet Ready`
-                              : `${activeDurationSec}s Snippet Ready`;
+                            return relStart > 0
+                              ? `${prefix}+${relStart}s → ${activeDurationSec}s Ready`
+                              : `${prefix}${activeDurationSec}s Snippet Ready`;
                           })()}
                         </div>
                         <div className="text-[11px] text-slate-400">
-                          Worth{' '}
-                          {MULTIPLAYER_STEP_POINTS[
-                            room.mode === 'speed-race'
-                              ? Math.min(5, myPlayer?.attemptIndex ?? 0)
-                              : room.stepIndex
-                          ]}{' '}
-                          base pts ·{' '}
+                          {room.mode === 'song-timeline'
+                            ? 'Place the mystery song on your chronological timeline'
+                            : room.mode === 'artist-blitz'
+                              ? `Worth ${room.stepIndex === 0 ? 250 : 150} base pts + speed bonus`
+                              : `Worth ${
+                                  MULTIPLAYER_STEP_POINTS[
+                                    room.mode === 'speed-race'
+                                      ? Math.min(5, myPlayer?.attemptIndex ?? 0)
+                                      : room.stepIndex
+                                  ]
+                                } base pts`}{' '}
+                          ·{' '}
                           {room.stepTimerSec === 0
                             ? room.mode === 'speed-race'
                               ? 'Unlimited · finish 6 steps'
@@ -970,35 +1217,46 @@ export function MultiplayerRoomView({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        aria-pressed={playFromCheckpoint}
-                        onClick={onToggleCheckpoint}
-                        title={
-                          playFromCheckpoint
-                            ? 'Playing from last checkpoint. Click to start from 0s.'
-                            : 'Playing from 0s. Click to jump straight to new checkpoint audio.'
-                        }
-                        className={`px-3 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
-                          playFromCheckpoint
-                            ? 'bg-cyanNeon-500/15 border-cyanNeon-400/50 text-cyanNeon-200 hover:bg-cyanNeon-500/25'
-                            : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-slate-300'
-                        }`}
-                      >
-                        <FastForward size={13} aria-hidden="true" />
-                        <span>
-                          {(() => {
-                            const currentIdx =
-                              room.mode === 'speed-race' ? raceSelectedStep : room.stepIndex;
-                            const startAt = getSnippetStartOffset(currentIdx, playFromCheckpoint);
-                            return playFromCheckpoint
-                              ? startAt > 0
-                                ? `From ${startAt}s`
-                                : 'Checkpoint'
-                              : 'From 0s';
-                          })()}
-                        </span>
-                      </button>
+                      {room.mode !== 'song-timeline' && (
+                        <button
+                          type="button"
+                          aria-pressed={playFromCheckpoint}
+                          onClick={onToggleCheckpoint}
+                          title={
+                            playFromCheckpoint
+                              ? 'Playing from last checkpoint. Click to start from clip beginning.'
+                              : 'Playing from clip beginning. Click to jump straight to new checkpoint audio.'
+                          }
+                          className={`px-3 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                            playFromCheckpoint
+                              ? 'bg-cyanNeon-500/15 border-cyanNeon-400/50 text-cyanNeon-200 hover:bg-cyanNeon-500/25'
+                              : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-slate-300'
+                          }`}
+                        >
+                          <FastForward size={13} aria-hidden="true" />
+                          <span>
+                            {(() => {
+                              const win = getSnippetPlaybackWindow(
+                                activeAttemptIdx,
+                                playFromCheckpoint,
+                                room.snippetOrigin,
+                                audioBuffer?.duration ?? MAX_PREVIEW_SECONDS,
+                              );
+                              const relStart = Math.max(
+                                0,
+                                Math.round((win.startSec - win.anchorSec) * 10) / 10,
+                              );
+                              return playFromCheckpoint
+                                ? relStart > 0
+                                  ? `From +${relStart}s`
+                                  : 'Checkpoint'
+                                : room.snippetOrigin === 'hook'
+                                  ? 'From Hook'
+                                  : 'From 0s';
+                            })()}
+                          </span>
+                        </button>
+                      )}
 
                       {room.mode === 'buzz-in' && (
                         <button
@@ -1026,14 +1284,24 @@ export function MultiplayerRoomView({
                             (p) => p.roundStatus === 'skipped',
                           ).length;
                           const isSyncOrBuzz =
-                            room.mode === 'classic-sync' || room.mode === 'buzz-in';
-                          const nextDuration = ATTEMPT_DURATIONS[room.stepIndex + 1];
+                            room.mode === 'classic-sync' ||
+                            room.mode === 'buzz-in' ||
+                            room.mode === 'artist-blitz';
+                          const nextDuration =
+                            room.mode === 'artist-blitz'
+                              ? room.stepIndex === 0
+                                ? 7
+                                : undefined
+                              : room.mode === 'song-timeline'
+                                ? undefined
+                                : ATTEMPT_DURATIONS[room.stepIndex + 1];
                           const alreadyActedStep =
-                            isSyncOrBuzz &&
+                            (isSyncOrBuzz || room.mode === 'song-timeline') &&
                             (myPlayer?.roundStatus === 'skipped' ||
                               myPlayer?.roundStatus === 'locked-out' ||
                               myPlayer?.roundStatus === 'wrong' ||
-                              myPlayer?.roundStatus === 'artist-match');
+                              myPlayer?.roundStatus === 'artist-match' ||
+                              myPlayer?.roundStatus === 'ready');
 
                           return (
                             <button
@@ -1126,29 +1394,105 @@ export function MultiplayerRoomView({
                 </div>
               )}
 
-              {/* Guess Bar */}
-              <GuessInput
-                catalog={localCatalog}
-                activeCategory={
-                  roomPackIds[0]?.startsWith('custom:')
-                    ? 'all-india'
-                    : roomPackIds[0] ?? 'all-india'
-                }
-                activeCategories={roomPackIds.filter((id) => !id.startsWith('custom:'))}
-                roomCode={room.code}
-                disabled={!canCurrentPlayerGuess}
-                inputRef={guessInputRef}
-                placeholder={
-                  myPlayer?.roundStatus === 'solved'
-                    ? 'You already solved this round!'
-                    : myPlayer?.roundStatus === 'locked-out'
-                      ? 'Cooldown until next snippet (-250 pts penalty)'
-                      : room.mode === 'buzz-in' && room.phase !== 'buzz-window'
-                        ? 'Hit BUZZ IN first to answer...'
-                        : 'Type song title or artist to guess...'
-                }
-                onSelectGuess={(suggestion) => onSubmitGuess(room.currentRound, suggestion)}
-              />
+              {/* Guess Area by Mode */}
+              {room.mode === 'artist-blitz' ? (
+                <div className="flex flex-col gap-2">
+                  <div className="text-xs font-mono uppercase tracking-[0.12em] text-fuchsia-300">
+                    Pick the Artist
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="group" aria-label="Artist choices">
+                    {(room.artistChoices ?? []).map((label, idx) => (
+                      <button
+                        key={label}
+                        type="button"
+                        disabled={!canCurrentPlayerGuess}
+                        onClick={() => onSubmitArtistChoice(room.currentRound, idx)}
+                        className="min-h-[52px] px-4 py-3 rounded-xl bg-[#090B11] hover:bg-fuchsia-500/15 border border-white/[0.12] hover:border-fuchsia-400/55 text-left text-sm font-semibold text-white transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : room.mode === 'song-timeline' ? (
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono uppercase tracking-[0.12em] text-amber-300">
+                      Your Chronological Timeline ({(myPlayer?.timelineCards ?? []).length} cards)
+                    </span>
+                    {!canCurrentPlayerGuess && (
+                      <span className="text-xs font-mono text-cyanNeon-300">
+                        Choice Locked · Waiting on room...
+                      </span>
+                    )}
+                  </div>
+                  {(() => {
+                    const cards = myPlayer?.timelineCards ?? [];
+                    const slotsSource = cards.map((c) => ({
+                      ...c,
+                      trackName: c.title,
+                      albumName: '',
+                      category: 'modern-bollywood' as const,
+                    }));
+                    return (
+                      <div className="flex flex-col gap-2">
+                        <button
+                          type="button"
+                          disabled={!canCurrentPlayerGuess}
+                          onClick={() => onSubmitTimelineSlot(room.currentRound, 0)}
+                          className="w-full py-2.5 px-4 rounded-xl border border-dashed border-cyanNeon-400/45 bg-cyanNeon-500/[0.08] hover:bg-cyanNeon-500/[0.2] text-xs font-mono font-bold text-cyanNeon-200 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          + Place {describeTimelineSlotLabel(slotsSource, 0)}
+                        </button>
+                        {cards.map((card, idx) => (
+                          <div key={`${card.id}-${idx}`} className="flex flex-col gap-2">
+                            <div className="rounded-xl bg-[#090B11] border border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between gap-3">
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-white truncate">{card.title}</div>
+                                <div className="text-[11px] text-slate-400 truncate">{card.artistName}</div>
+                              </div>
+                              <span className="px-2.5 py-0.5 rounded-md bg-amber-400/15 border border-amber-400/40 font-mono text-xs font-bold text-amber-300 shrink-0">
+                                {card.releaseYear}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={!canCurrentPlayerGuess}
+                              onClick={() => onSubmitTimelineSlot(room.currentRound, idx + 1)}
+                              className="w-full py-2.5 px-4 rounded-xl border border-dashed border-cyanNeon-400/45 bg-cyanNeon-500/[0.08] hover:bg-cyanNeon-500/[0.2] text-xs font-mono font-bold text-cyanNeon-200 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              + Place {describeTimelineSlotLabel(slotsSource, idx + 1)}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
+              ) : (
+                <GuessInput
+                  catalog={localCatalog}
+                  activeCategory={
+                    roomPackIds[0]?.startsWith('custom:')
+                      ? 'all-india'
+                      : roomPackIds[0] ?? 'all-india'
+                  }
+                  activeCategories={roomPackIds.filter((id) => !id.startsWith('custom:'))}
+                  roomCode={room.code}
+                  disabled={!canCurrentPlayerGuess}
+                  inputRef={guessInputRef}
+                  placeholder={
+                    myPlayer?.roundStatus === 'solved'
+                      ? 'You already solved this round!'
+                      : myPlayer?.roundStatus === 'locked-out'
+                        ? 'Cooldown until next snippet (-250 pts penalty)'
+                        : room.mode === 'buzz-in' && room.phase !== 'buzz-window'
+                          ? 'Hit BUZZ IN first to answer...'
+                          : 'Type song title or artist to guess...'
+                  }
+                  onSelectGuess={(suggestion) => onSubmitGuess(room.currentRound, suggestion)}
+                />
+              )}
             </div>
           )}
 
@@ -1163,8 +1507,15 @@ export function MultiplayerRoomView({
                   />
                 )}
                 <div className="flex-1 min-w-0 text-center sm:text-left">
-                  <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-cyanNeon-300">
-                    Round {room.currentRound + 1} Answer
+                  <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
+                    <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-cyanNeon-300">
+                      Round {room.currentRound + 1} Answer
+                    </span>
+                    {room.revealedTrack.releaseYear && (
+                      <span className="px-2 py-0.5 rounded-md bg-amber-400/15 border border-amber-400/40 font-mono text-xs font-bold text-amber-300">
+                        {room.revealedTrack.releaseYear}
+                      </span>
+                    )}
                   </div>
                   <h2 className="font-display text-xl font-bold text-white truncate mt-0.5">
                     {room.revealedTrack.title}
@@ -1227,6 +1578,53 @@ export function MultiplayerRoomView({
                 <Trophy size={22} className="text-amber-300" aria-hidden="true" />
                 <h1 className="font-display text-2xl font-bold text-white">Final Standings</h1>
               </div>
+
+              {room.teamMode && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div
+                    className={`rounded-xl border p-3.5 flex items-center justify-between ${
+                      teamTotals.cyan >= teamTotals.amber
+                        ? 'bg-cyanNeon-500/15 border-cyanNeon-400/55'
+                        : 'bg-[#090B11] border-white/[0.08]'
+                    }`}
+                  >
+                    <div>
+                      <div className="text-xs font-mono font-bold uppercase text-cyanNeon-300">
+                        Team Cyan
+                      </div>
+                      {teamTotals.cyan > teamTotals.amber && (
+                        <div className="text-[10px] font-mono text-emerald-300 mt-0.5">
+                          WINNERS
+                        </div>
+                      )}
+                    </div>
+                    <div className="font-mono text-lg font-extrabold text-white">
+                      {teamTotals.cyan} pts
+                    </div>
+                  </div>
+                  <div
+                    className={`rounded-xl border p-3.5 flex items-center justify-between ${
+                      teamTotals.amber >= teamTotals.cyan
+                        ? 'bg-amber-400/15 border-amber-400/55'
+                        : 'bg-[#090B11] border-white/[0.08]'
+                    }`}
+                  >
+                    <div>
+                      <div className="text-xs font-mono font-bold uppercase text-amber-300">
+                        Team Amber
+                      </div>
+                      {teamTotals.amber > teamTotals.cyan && (
+                        <div className="text-[10px] font-mono text-emerald-300 mt-0.5">
+                          WINNERS
+                        </div>
+                      )}
+                    </div>
+                    <div className="font-mono text-lg font-extrabold text-white">
+                      {teamTotals.amber} pts
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="overflow-x-auto rounded-xl border border-white/[0.08]">
                 <table className="w-full text-left text-xs sm:text-sm">
@@ -1300,6 +1698,27 @@ export function MultiplayerRoomView({
             <Award size={14} className="text-cyanNeon-400" aria-hidden="true" />
           </div>
 
+          {room.teamMode && (
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-lg bg-cyanNeon-500/10 border border-cyanNeon-400/35 px-2.5 py-2 flex items-center justify-between">
+                <span className="text-[10px] font-mono font-bold uppercase text-cyanNeon-300">
+                  Cyan
+                </span>
+                <span className="font-mono text-xs font-extrabold text-white">
+                  {teamTotals.cyan}
+                </span>
+              </div>
+              <div className="rounded-lg bg-amber-400/10 border border-amber-400/35 px-2.5 py-2 flex items-center justify-between">
+                <span className="text-[10px] font-mono font-bold uppercase text-amber-300">
+                  Amber
+                </span>
+                <span className="font-mono text-xs font-extrabold text-white">
+                  {teamTotals.amber}
+                </span>
+              </div>
+            </div>
+          )}
+
           <ul className="flex flex-col gap-2">
             {sortedPlayers.map((player) => (
               <li
@@ -1312,6 +1731,14 @@ export function MultiplayerRoomView({
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
+                    {room.teamMode && (
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          player.team === 'amber' ? 'bg-amber-400' : 'bg-cyanNeon-400'
+                        }`}
+                        title={player.team === 'amber' ? 'Team Amber' : 'Team Cyan'}
+                      />
+                    )}
                     {player.isHost && (
                       <Crown
                         size={13}

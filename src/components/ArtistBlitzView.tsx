@@ -481,3 +481,4 @@ export function ArtistBlitzView({ audioEngine, onBackHome }: ArtistBlitzViewProp
     </div>
   );
 }
+

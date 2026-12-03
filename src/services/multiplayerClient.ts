@@ -5,6 +5,7 @@ import type {
   RoomSettingsInput,
   RoomTrackInput,
   ServerWsMessage,
+  TeamId,
 } from '../types/multiplayer';
 
 const SESSION_STORAGE_KEY = 'sursnap_mp_session_v1';
@@ -208,6 +209,18 @@ export class MultiplayerClient {
 
   submitGuess(roundIndex: number, candidate: GuessSubmissionCandidate): void {
     this.send({ type: 'submit_guess', roundIndex, candidate });
+  }
+
+  submitArtistChoice(roundIndex: number, choiceIndex: number): void {
+    this.send({ type: 'submit_artist_choice', roundIndex, choiceIndex });
+  }
+
+  submitTimelineSlot(roundIndex: number, slotIndex: number): void {
+    this.send({ type: 'submit_timeline_slot', roundIndex, slotIndex });
+  }
+
+  switchTeam(team: TeamId): void {
+    this.send({ type: 'switch_team', team });
   }
 
   skipStep(roundIndex: number): void {

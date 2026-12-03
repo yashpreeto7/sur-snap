@@ -1,6 +1,13 @@
-import type { GuessStatus, SearchSuggestion } from './game.ts';
+import type { GuessStatus, SearchSuggestion, SnippetOrigin } from './game.ts';
 
-export type RoomMode = 'classic-sync' | 'speed-race' | 'buzz-in';
+export type RoomMode =
+  | 'classic-sync'
+  | 'speed-race'
+  | 'buzz-in'
+  | 'artist-blitz'
+  | 'song-timeline';
+
+export type TeamId = 'cyan' | 'amber';
 
 export type RoomPhase =
   | 'lobby'
@@ -45,6 +52,16 @@ export interface RoomSettingsInput {
   stepTimerSec?: number;
   buzzTimeSec?: number;
   isPublic?: boolean;
+  teamMode?: boolean;
+  snippetOrigin?: SnippetOrigin;
+}
+
+export interface TimelineCardItem {
+  id: number;
+  title: string;
+  artistName: string;
+  artworkUrl: string;
+  releaseYear: number;
 }
 
 export interface PublicRoomPlayer {
@@ -53,10 +70,12 @@ export interface PublicRoomPlayer {
   score: number;
   isHost: boolean;
   connected: boolean;
+  team?: TeamId;
   roundStatus: PlayerRoundStatus;
   attemptIndex: number;
   roundPointsDelta: number;
   lastGuessLabel?: string;
+  timelineCards?: TimelineCardItem[];
 }
 
 export interface RevealedTrackInfo {
@@ -67,11 +86,14 @@ export interface RevealedTrackInfo {
   albumName: string;
   artworkUrl: string;
   appleMusicUrl?: string;
+  releaseYear?: number;
 }
 
 export interface PublicRoomState {
   code: string;
   isPublic: boolean;
+  teamMode: boolean;
+  snippetOrigin: SnippetOrigin;
   mode: RoomMode;
   packId: string;
   packIds: string[];
@@ -87,6 +109,8 @@ export interface PublicRoomState {
   serverNow: number;
   audioUrl: string | null;
   buzzedPlayerId: string | null;
+  artistChoices: string[] | null;
+  timelineAnchor: TimelineCardItem | null;
   players: PublicRoomPlayer[];
   revealedTrack: RevealedTrackInfo | null;
   notice: string | null;
@@ -120,6 +144,9 @@ export type ClientWsMessage =
   | { type: 'start_match' }
   | { type: 'round_ready'; roundIndex: number }
   | { type: 'submit_guess'; roundIndex: number; candidate: GuessSubmissionCandidate }
+  | { type: 'submit_artist_choice'; roundIndex: number; choiceIndex: number }
+  | { type: 'submit_timeline_slot'; roundIndex: number; slotIndex: number }
+  | { type: 'switch_team'; team: TeamId }
   | { type: 'player_skip'; roundIndex: number }
   | { type: 'host_force_skip'; roundIndex: number }
   | { type: 'kick_player'; targetPlayerId: string }
@@ -162,6 +189,7 @@ export interface PublicRoomSummary {
   code: string;
   hostName: string;
   mode: RoomMode;
+  teamMode: boolean;
   packName: string;
   roundCount: number;
   playerCount: number;
@@ -177,6 +205,8 @@ export interface RoomInvitePreview {
   code: string;
   hostName: string;
   mode: RoomMode;
+  teamMode: boolean;
+  snippetOrigin: SnippetOrigin;
   packId: string;
   packIds: string[];
   packName: string;

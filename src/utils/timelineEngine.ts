@@ -72,3 +72,4 @@ export function describeTimelineSlotLabel(
   const right = sorted[slotIndex].releaseYear;
   return left === right ? `${left}` : `${left} – ${right}`;
 }
+

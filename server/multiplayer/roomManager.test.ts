@@ -556,3 +556,133 @@ test('listPublicRooms exposes open public lobbies only and hides private or acti
   manager.destroyRoom(privateRoom.code);
   manager.destroyRoom(publicRoom.code);
 });
+
+test('Multiplayer Artist Blitz: exposes 4 choice labels, locks out misses, scores hits, and reveals cleanly', async () => {
+  const artistResolver: RoomTrackResolver = async () => ({
+    previewUrl: 'https://audio-ssl.itunes.apple.com/artist-blitz.m4a',
+    track: {
+      id: 8801,
+      title: 'Kesariya',
+      trackName: 'Kesariya',
+      artistName: 'Arijit Singh',
+      albumName: 'Brahmastra',
+      artworkUrl: 'https://example.com/art.jpg',
+    },
+    artistChoices: [
+      { label: 'Diljit Dosanjh', isCorrect: false },
+      { label: 'Arijit Singh', isCorrect: true },
+      { label: 'Badshah', isCorrect: false },
+      { label: 'Karan Aujla', isCorrect: false },
+    ],
+  });
+
+  const { manager, lastMessage } = createHarness(artistResolver, () => 10_000);
+  const room = manager.createRoom('p1', 'Host', {
+    mode: 'artist-blitz',
+    packId: 'all-india',
+    packName: 'All India Mix',
+    roundCount: 5,
+    stepTimerSec: 30,
+    snippetOrigin: 'hook',
+  });
+  assert.ok(room);
+  assert.equal(room.snippetOrigin, 'hook');
+  manager.joinRoom('p2', room.code, 'Guest');
+
+  await manager.startMatch('p1');
+  manager.markRoundReady('p1', 0);
+  manager.markRoundReady('p2', 0);
+
+  const playing = manager.getPublicRoomState(room.code);
+  assert.equal(playing?.phase, 'playing');
+  assert.deepEqual(playing?.artistChoices, [
+    'Diljit Dosanjh',
+    'Arijit Singh',
+    'Badshah',
+    'Karan Aujla',
+  ]);
+  assert.equal(playing?.revealedTrack, null);
+
+  // p2 picks wrong artist -> locked-out; p1 picks right artist -> solved & reveals immediately
+  manager.submitArtistChoice('p2', 0, 0);
+  assert.equal(lastMessage('p2')?.type, 'guess_feedback');
+
+  manager.submitArtistChoice('p1', 0, 1);
+  const revealed = manager.getPublicRoomState(room.code);
+  assert.equal(revealed?.phase, 'round-reveal');
+  assert.equal(revealed?.revealedTrack?.artistName, 'Arijit Singh');
+  const p1Score = revealed?.players.find((p) => p.id === 'p1')?.score ?? 0;
+  const p2Score = revealed?.players.find((p) => p.id === 'p2')?.score ?? 0;
+  assert.ok(p1Score >= 250);
+  assert.equal(p2Score, 0);
+
+  manager.destroyRoom(room.code);
+});
+
+test('Multiplayer Song Timeline & Team Battles: anchor sync, spoiler-free placement, balanced teams', async () => {
+  const datedResolver: RoomTrackResolver = async () => ({
+    previewUrl: 'https://audio-ssl.itunes.apple.com/timeline.m4a',
+    track: {
+      id: 9901,
+      title: '1970s Classic Hit',
+      trackName: '1970s Classic Hit',
+      artistName: 'Kishore Kumar',
+      albumName: 'Amar Prem',
+      artworkUrl: 'https://example.com/kk.jpg',
+      releaseYear: 1972,
+    },
+  });
+
+  const { manager, lastMessage } = createHarness(datedResolver);
+  const room = manager.createRoom('p1', 'Yash', {
+    mode: 'song-timeline',
+    packId: 'old-is-gold',
+    packName: 'Old is Gold',
+    roundCount: 5,
+    teamMode: true,
+  });
+  assert.ok(room);
+  assert.equal(room.teamMode, true);
+  assert.equal(room.players[0].team, 'cyan');
+
+  const afterP2 = manager.joinRoom('p2', room.code, 'Aman');
+  assert.equal(afterP2?.players.find((p) => p.id === 'p2')?.team, 'amber');
+
+  // Switch team in lobby works
+  manager.switchTeam('p2', 'cyan');
+  assert.equal(
+    manager.getPublicRoomState(room.code)?.players.find((p) => p.id === 'p2')?.team,
+    'cyan',
+  );
+  manager.switchTeam('p2', 'amber');
+
+  await manager.startMatch('p1');
+  manager.markRoundReady('p1', 0);
+  manager.markRoundReady('p2', 0);
+
+  const started = manager.getPublicRoomState(room.code);
+  assert.ok(started?.timelineAnchor);
+  const anchorYear = started!.timelineAnchor!.releaseYear;
+
+  // Since resolved song is 1972 and anchor is any Indian song >= 1945,
+  // place p1 correctly relative to anchorYear and p2 in the opposite slot (unless exact tie).
+  const correctSlot = 1972 <= anchorYear ? 0 : 1;
+  const wrongSlot = 1972 < anchorYear ? 1 : 0;
+
+  manager.submitTimelineSlot('p1', 0, correctSlot);
+  const midRound = manager.getPublicRoomState(room.code);
+  assert.equal(midRound?.phase, 'playing'); // still waiting on p2
+  assert.equal(midRound?.revealedTrack, null); // no early spoiler!
+  assert.equal(lastMessage('p1')?.type, 'guess_feedback');
+
+  manager.submitTimelineSlot('p2', 0, wrongSlot);
+  const revealed = manager.getPublicRoomState(room.code);
+  assert.equal(revealed?.phase, 'round-reveal');
+  assert.equal(revealed?.revealedTrack?.releaseYear, 1972);
+
+  const p1Cards = revealed?.players.find((p) => p.id === 'p1')?.timelineCards ?? [];
+  assert.equal(p1Cards.length, 2);
+  assert.ok((revealed?.players.find((p) => p.id === 'p1')?.score ?? 0) >= 200);
+
+  manager.destroyRoom(room.code);
+});

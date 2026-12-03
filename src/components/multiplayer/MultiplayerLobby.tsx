@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
+  CalendarClock,
   Crown,
+  Flame,
   Globe,
   Headphones,
   Lock,
+  Mic2,
   PlusCircle,
   Radio,
   RefreshCw,
@@ -12,7 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { BUILTIN_PACK_COUNTS, CATEGORIES } from '../../data/categories';
-import type { CustomPlaylist } from '../../types/game';
+import type { CustomPlaylist, SnippetOrigin } from '../../types/game';
 import {
   BUZZ_TIME_PRESETS,
   STEP_TIMER_PRESETS,
@@ -64,6 +67,18 @@ const MODE_OPTIONS: Array<{
     summary: 'Hit Buzz first for 40s to answer! Miss costs -250 pts (can go negative); Vote Skip anytime.',
     icon: Sparkles,
   },
+  {
+    id: 'artist-blitz',
+    label: 'Artist Blitz',
+    summary: 'Synced 3s->7s snippet with 4 artist choices! Fastest right tap scores up to 325 pts.',
+    icon: Mic2,
+  },
+  {
+    id: 'song-timeline',
+    label: 'Song Timeline',
+    summary: 'Place mystery songs in chronological release order against your shared Anchor year.',
+    icon: CalendarClock,
+  },
 ];
 
 const ROUND_OPTIONS = [5, 10, 15] as const;
@@ -99,6 +114,8 @@ export function MultiplayerLobby({
   const [stepTimerSec, setStepTimerSec] = useState<number>(60);
   const [buzzTimeSec, setBuzzTimeSec] = useState<number>(40);
   const [isPublic, setIsPublic] = useState<boolean>(false);
+  const [teamMode, setTeamMode] = useState<boolean>(false);
+  const [snippetOrigin, setSnippetOrigin] = useState<SnippetOrigin>('intro');
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
   const [loadingPublic, setLoadingPublic] = useState<boolean>(false);
 
@@ -228,6 +245,8 @@ export function MultiplayerLobby({
         stepTimerSec,
         buzzTimeSec,
         isPublic,
+        teamMode,
+        snippetOrigin,
       },
       customTracks,
     );
@@ -673,6 +692,85 @@ export function MultiplayerLobby({
             )}
           </div>
 
+          {/* Match Format: Team Mode + Snippet Start (Intro vs Hook) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="text-xs font-semibold text-slate-200 mb-1">
+                Match Format
+              </legend>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { val: false, label: 'Free-for-All' },
+                  { val: true, label: '2 Teams' },
+                ].map((opt) => {
+                  const checked = teamMode === opt.val;
+                  const teamRadioId = `mp-team-mode-${opt.val ? 'teams' : 'ffa'}`;
+                  return (
+                    <label
+                      key={teamRadioId}
+                      htmlFor={teamRadioId}
+                      className={`min-h-[42px] px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer transition focus-within:outline-2 focus-within:outline-cyanNeon-400 focus-within:outline-offset-2 ${
+                        checked
+                          ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-cyanNeon-200'
+                          : 'bg-[#090B11] border-white/[0.1] text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <input
+                        id={teamRadioId}
+                        type="radio"
+                        name="teamMode"
+                        checked={checked}
+                        onChange={() => setTeamMode(opt.val)}
+                        className="visually-hidden"
+                      />
+                      <Users size={13} aria-hidden="true" />
+                      <span>{opt.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="text-xs font-semibold text-slate-200 mb-1">
+                Audio Start
+              </legend>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    { val: 'intro', label: 'Intro (0s)' },
+                    { val: 'hook', label: 'Hook (~14s)' },
+                  ] as const
+                ).map((opt) => {
+                  const checked = snippetOrigin === opt.val;
+                  const origId = `mp-origin-${opt.val}`;
+                  return (
+                    <label
+                      key={origId}
+                      htmlFor={origId}
+                      className={`min-h-[42px] px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer transition focus-within:outline-2 focus-within:outline-cyanNeon-400 focus-within:outline-offset-2 ${
+                        checked
+                          ? 'bg-amber-400/20 border-amber-400 text-amber-200'
+                          : 'bg-[#090B11] border-white/[0.1] text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <input
+                        id={origId}
+                        type="radio"
+                        name="snippetOrigin"
+                        checked={checked}
+                        onChange={() => setSnippetOrigin(opt.val)}
+                        className="visually-hidden"
+                      />
+                      {opt.val === 'hook' && <Flame size={13} aria-hidden="true" />}
+                      <span>{opt.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          </div>
+
           {/* Room Visibility */}
           <fieldset className="flex flex-col gap-1.5">
             <legend className="text-xs font-semibold text-slate-200 mb-1">
@@ -849,6 +947,11 @@ export function MultiplayerLobby({
                           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] text-slate-300">
                             {r.playerCount}/{r.maxPlayers}
                           </span>
+                          {r.teamMode && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyanNeon-500/15 border border-cyanNeon-400/30 text-cyanNeon-300">
+                              2 Teams
+                            </span>
+                          )}
                         </div>
                         <p className="text-[11px] text-slate-400 truncate mt-0.5">
                           {modeLabel} · {r.packName} · {r.roundCount} rounds

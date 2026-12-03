@@ -1,8 +1,8 @@
-import { Check, FastForward, Flag, Pause, Play, RotateCw, SkipForward, X } from 'lucide-react';
+import { Check, FastForward, Flame, Flag, Pause, Play, RotateCw, SkipForward, X } from 'lucide-react';
 import {
   ATTEMPT_DURATIONS,
   MAX_PREVIEW_SECONDS,
-  getSnippetStartOffset,
+  getSnippetPlaybackWindow,
   type GuessEntry,
   type RoundPhase,
 } from '../types/game';
@@ -17,10 +17,13 @@ interface AudioPlayerCardProps {
   isPlaying: boolean;
   elapsedSec: number;
   playFromCheckpoint: boolean;
+  hookMode: boolean;
+  bufferDurationSec?: number;
   errorMessage: string | null;
   onSelectStep: (stepIdx: number) => void;
   onTogglePlay: () => void;
   onToggleCheckpoint: () => void;
+  onToggleHookMode: () => void;
   onSkip: () => void;
   onGiveUp: () => void;
   onRetry: () => void;
@@ -38,10 +41,13 @@ export function AudioPlayerCard({
   isPlaying,
   elapsedSec,
   playFromCheckpoint,
+  hookMode,
+  bufferDurationSec = MAX_PREVIEW_SECONDS,
   errorMessage,
   onSelectStep,
   onTogglePlay,
   onToggleCheckpoint,
+  onToggleHookMode,
   onSkip,
   onGiveUp,
   onRetry,
@@ -52,11 +58,21 @@ export function AudioPlayerCard({
   const activeCapSec = isRoundOver
     ? MAX_PREVIEW_SECONDS
     : ATTEMPT_DURATIONS[activeStep];
-  const checkpointStartSec = isRoundOver
-    ? 0
-    : getSnippetStartOffset(activeStep, playFromCheckpoint);
+  const windowInfo = isRoundOver
+    ? { startSec: 0, endSec: bufferDurationSec, anchorSec: 0, durationSec: MAX_PREVIEW_SECONDS }
+    : getSnippetPlaybackWindow(
+        activeStep,
+        playFromCheckpoint,
+        hookMode ? 'hook' : 'intro',
+        bufferDurationSec,
+      );
+  const checkpointRelStart = Math.max(
+    0,
+    Math.round((windowInfo.startSec - windowInfo.anchorSec) * 10) / 10,
+  );
+  const elapsedRel = Math.max(0, elapsedSec - windowInfo.anchorSec);
 
-  const fraction = activeCapSec > 0 ? Math.min(1, elapsedSec / activeCapSec) : 0;
+  const fraction = activeCapSec > 0 ? Math.min(1, elapsedRel / activeCapSec) : 0;
   const currentFillPct = Math.min(activeStopPct, Math.max(0, fraction * activeStopPct));
   const clampedLeft = Math.min(93, Math.max(7, activeStopPct));
 
@@ -185,9 +201,9 @@ export function AudioPlayerCard({
                   ? 'LOADING PREVIEW...'
                   : isRoundOver
                     ? '30 SECONDS FULL PREVIEW'
-                    : checkpointStartSec > 0
-                      ? `${checkpointStartSec}S → ${ATTEMPT_DURATIONS[activeStep]}S`
-                      : formatDurationUpper(ATTEMPT_DURATIONS[activeStep])}
+                    : checkpointRelStart > 0
+                      ? `${hookMode ? 'HOOK ' : ''}${checkpointRelStart}S → ${ATTEMPT_DURATIONS[activeStep]}S`
+                      : `${hookMode ? 'HOOK · ' : ''}${formatDurationUpper(ATTEMPT_DURATIONS[activeStep])}`}
               </span>
             </div>
             <div className="w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[5px] border-t-cyanNeon-400/40" />
@@ -318,8 +334,8 @@ export function AudioPlayerCard({
             onClick={onToggleCheckpoint}
             title={
               playFromCheckpoint
-                ? 'Currently playing only from previous checkpoint. Click to play from 0s.'
-                : 'Currently playing from 0s. Click to jump straight to new checkpoint audio.'
+                ? 'Currently playing only from previous checkpoint. Click to start from clip beginning.'
+                : 'Currently playing from clip beginning. Click to jump straight to new checkpoint audio.'
             }
             className={`px-3.5 sm:px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
               playFromCheckpoint
@@ -330,11 +346,34 @@ export function AudioPlayerCard({
             <FastForward size={14} aria-hidden="true" />
             <span>
               {playFromCheckpoint
-                ? checkpointStartSec > 0
-                  ? `From ${checkpointStartSec}s`
+                ? checkpointRelStart > 0
+                  ? `From +${checkpointRelStart}s`
                   : 'Checkpoint'
-                : 'From 0s'}
+                : hookMode
+                  ? 'From Hook'
+                  : 'From 0s'}
             </span>
+          </button>
+
+          {/* Hook / Chorus Toggle (Intro vs Mid-Track ~14s Hook) */}
+          <button
+            type="button"
+            aria-pressed={hookMode}
+            disabled={isRoundOver || phase === 'loading'}
+            onClick={onToggleHookMode}
+            title={
+              hookMode
+                ? 'Hook Mode: playing snippets from the chorus/middle (~14s). Click for Song Intro.'
+                : 'Intro Mode: playing from 0s. Click to jump straight to the mid-track Hook/Chorus!'
+            }
+            className={`px-3.5 sm:px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+              hookMode
+                ? 'bg-amber-400/15 border-amber-400/50 text-amber-200 hover:bg-amber-400/25'
+                : 'bg-[#151A25] hover:bg-[#1B2230] border-white/10 text-slate-300 hover:text-white'
+            }`}
+          >
+            <Flame size={14} aria-hidden="true" />
+            <span>{hookMode ? 'Hook ~14s' : 'Intro'}</span>
           </button>
 
           {/* Give Up Button */}
