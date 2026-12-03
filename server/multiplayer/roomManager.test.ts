@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { PublicRoomState, ServerWsMessage } from '../../src/types/multiplayer.ts';
+import type { RarePrompt } from '../../src/utils/arcade/deepDiveEngine.ts';
 import {
   BUZZ_PENALTY_POINTS,
   BUZZ_WINDOW_DURATION_MS,
@@ -28,13 +29,18 @@ function createStubResolver(trackId = 101): RoomTrackResolver {
   };
 }
 
-function createHarness(trackResolver = createStubResolver(), nowFn = () => 1_000_000) {
+function createHarness(
+  trackResolver = createStubResolver(),
+  nowFn = () => 1_000_000,
+  rarePromptResolver?: (excludeIds: ReadonlySet<string>) => RarePrompt,
+) {
   const broadcasts: Array<{ code: string; state: PublicRoomState; recipients: string[] }> = [];
   const directMessages = new Map<string, ServerWsMessage[]>();
 
   const manager = new RoomManager({
     nowFn,
     trackResolver,
+    rarePromptResolver,
     onRoomUpdate: (code, state, recipients) => {
       broadcasts.push({ code, state, recipients });
     },
@@ -683,6 +689,71 @@ test('Multiplayer Song Timeline & Team Battles: anchor sync, spoiler-free placem
   const p1Cards = revealed?.players.find((p) => p.id === 'p1')?.timelineCards ?? [];
   assert.equal(p1Cards.length, 2);
   assert.ok((revealed?.players.find((p) => p.id === 'p1')?.score ?? 0) >= 200);
+
+  manager.destroyRoom(room.code);
+});
+
+test('Multiplayer Deep Dive (Krillion): applies -50% collision penalty on shared answers while rewarding unique rare picks', async () => {
+  const stubPrompt: RarePrompt = {
+    id: 'prompt-mp-1',
+    prompt: 'Name an Indian State or UT',
+    category: 'Geography',
+    answers: [
+      { text: 'Maharashtra', aliases: ['MH'], rank: 1 },
+      { text: 'Goa', rank: 5 },
+      { text: 'Lakshadweep', rank: 10 },
+    ],
+  };
+
+  const { manager, lastMessage } = createHarness(
+    createStubResolver(),
+    () => 50_000,
+    () => stubPrompt,
+  );
+  const room = manager.createRoom('p1', 'Host', {
+    mode: 'deep-dive',
+    packId: 'all-india',
+    packName: 'Deep Dive',
+    roundCount: 3,
+    stepTimerSec: 30,
+    deepDiveVariant: 'deep-dive',
+  });
+  assert.ok(room);
+  manager.joinRoom('p2', room.code, 'Ravi');
+  manager.joinRoom('p3', room.code, 'Neha');
+
+  await manager.startMatch('p1');
+  const active = manager.getPublicRoomState(room.code);
+  assert.equal(active?.phase, 'playing');
+  assert.equal(active?.deepDivePrompt?.prompt, stubPrompt.prompt);
+
+  // Invalid answer gives feedback without locking out player
+  manager.submitDeepDiveAnswer('p1', 0, 'Atlantis');
+  const invalidFb = lastMessage('p1');
+  assert.equal(invalidFb?.type === 'guess_feedback' ? invalidFb.status : null, 'wrong');
+
+  // p1 and p2 both pick 'Maharashtra' (rank 1 = 100 base pts -> collision -> 50 pts each)
+  manager.submitDeepDiveAnswer('p1', 0, 'MH');
+  manager.submitDeepDiveAnswer('p2', 0, 'Maharashtra');
+  // p3 picks rare unique 'Lakshadweep' (rank 10 = 1000 pts, zero collision!)
+  manager.submitDeepDiveAnswer('p3', 0, 'Lakshadweep');
+
+  const revealed = manager.getPublicRoomState(room.code);
+  assert.equal(revealed?.phase, 'round-reveal');
+  assert.ok(revealed?.deepDiveReveals);
+
+  const p1Reveal = revealed!.deepDiveReveals!.find((r) => r.playerId === 'p1');
+  const p2Reveal = revealed!.deepDiveReveals!.find((r) => r.playerId === 'p2');
+  const p3Reveal = revealed!.deepDiveReveals!.find((r) => r.playerId === 'p3');
+
+  assert.equal(p1Reveal?.collided, true);
+  assert.equal(p2Reveal?.collided, true);
+  assert.equal(p1Reveal?.pointsAwarded, 50);
+  assert.equal(p2Reveal?.pointsAwarded, 50);
+
+  assert.equal(p3Reveal?.collided, false);
+  assert.equal(p3Reveal?.pointsAwarded, 1000);
+  assert.equal(revealed?.players.find((p) => p.id === 'p3')?.score, 1000);
 
   manager.destroyRoom(room.code);
 });

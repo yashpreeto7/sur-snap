@@ -61,7 +61,16 @@ export interface CategoryMeta {
   accent: string;
 }
 
-export type AppMode = 'home' | 'solo' | 'multiplayer' | 'timeline' | 'artist-snap';
+export type AppMode =
+  | 'home'
+  | 'solo'
+  | 'multiplayer'
+  | 'timeline'
+  | 'artist-snap'
+  | 'deep-dive'
+  | 'scale-duel'
+  | 'connections'
+  | 'emoji-movies';
 
 export interface CatalogTrack {
   id: number;

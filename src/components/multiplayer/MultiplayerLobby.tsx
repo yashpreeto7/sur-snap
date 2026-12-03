@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
+  Anchor,
   CalendarClock,
   Crown,
   Flame,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { BUILTIN_PACK_COUNTS, CATEGORIES } from '../../data/categories';
 import type { CustomPlaylist, SnippetOrigin } from '../../types/game';
+import type { DeepDiveVariant } from '../../utils/arcade/deepDiveEngine';
 import {
   BUZZ_TIME_PRESETS,
   STEP_TIMER_PRESETS,
@@ -79,6 +81,12 @@ const MODE_OPTIONS: Array<{
     summary: 'Place mystery songs in chronological release order against your shared Anchor year.',
     icon: CalendarClock,
   },
+  {
+    id: 'deep-dive',
+    label: 'Deep Dive (Krillion)',
+    summary: 'Type rare valid answers to score deeper! Matching another player triggers a -50% Crowd Penalty.',
+    icon: Anchor,
+  },
 ];
 
 const ROUND_OPTIONS = [5, 10, 15] as const;
@@ -116,6 +124,7 @@ export function MultiplayerLobby({
   const [isPublic, setIsPublic] = useState<boolean>(false);
   const [teamMode, setTeamMode] = useState<boolean>(false);
   const [snippetOrigin, setSnippetOrigin] = useState<SnippetOrigin>('intro');
+  const [deepDiveVariant, setDeepDiveVariant] = useState<DeepDiveVariant>('deep-dive');
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
   const [loadingPublic, setLoadingPublic] = useState<boolean>(false);
 
@@ -247,6 +256,7 @@ export function MultiplayerLobby({
         isPublic,
         teamMode,
         snippetOrigin,
+        deepDiveVariant,
       },
       customTracks,
     );
@@ -575,15 +585,64 @@ export function MultiplayerLobby({
             </div>
           </fieldset>
 
-          {/* Song Pack Select */}
+          {/* Song Pack Select (or Krillion Variant for Deep Dive) */}
           <div className="grid grid-cols-1 sm:grid-cols-[1.4fr_1fr] gap-4 items-start">
-            <PackMultiPicker
-              categories={CATEGORIES}
-              packCounts={BUILTIN_PACK_COUNTS}
-              customPlaylists={customPlaylists}
-              selectedPackIds={packIds}
-              onChange={(nextIds) => setPackIds(nextIds)}
-            />
+            {mode === 'deep-dive' ? (
+              <fieldset className="flex flex-col gap-1.5">
+                <legend className="text-xs font-semibold text-slate-200 mb-1">
+                  Deep Dive Scoring Rule
+                </legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      {
+                        val: 'deep-dive',
+                        label: 'Deep Dive (Rare)',
+                        desc: 'Obscure = higher · Same pick = -50%',
+                      },
+                      {
+                        val: 'crowd-pleaser',
+                        label: 'Crowd Pleaser',
+                        desc: 'Popular #1 answers = 1000 pts',
+                      },
+                    ] as const
+                  ).map((opt) => {
+                    const checked = deepDiveVariant === opt.val;
+                    const id = `mp-dd-${opt.val}`;
+                    return (
+                      <label
+                        key={id}
+                        htmlFor={id}
+                        className={`p-2.5 rounded-xl border flex flex-col gap-0.5 cursor-pointer transition ${
+                          checked
+                            ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-cyanNeon-100'
+                            : 'bg-[#090B11] border-white/[0.1] text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        <input
+                          id={id}
+                          type="radio"
+                          name="deepDiveVariant"
+                          checked={checked}
+                          onChange={() => setDeepDiveVariant(opt.val)}
+                          className="visually-hidden"
+                        />
+                        <span className="text-xs font-bold text-white">{opt.label}</span>
+                        <span className="text-[10px] text-slate-400">{opt.desc}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ) : (
+              <PackMultiPicker
+                categories={CATEGORIES}
+                packCounts={BUILTIN_PACK_COUNTS}
+                customPlaylists={customPlaylists}
+                selectedPackIds={packIds}
+                onChange={(nextIds) => setPackIds(nextIds)}
+              />
+            )}
 
             {/* Rounds Radio Fieldset */}
             <fieldset className="flex flex-col gap-1.5">

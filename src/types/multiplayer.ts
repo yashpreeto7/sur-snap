@@ -1,11 +1,13 @@
 import type { GuessStatus, SearchSuggestion, SnippetOrigin } from './game.ts';
+import type { DeepDiveVariant } from '../utils/arcade/deepDiveEngine.ts';
 
 export type RoomMode =
   | 'classic-sync'
   | 'speed-race'
   | 'buzz-in'
   | 'artist-blitz'
-  | 'song-timeline';
+  | 'song-timeline'
+  | 'deep-dive';
 
 export type TeamId = 'cyan' | 'amber';
 
@@ -54,6 +56,30 @@ export interface RoomSettingsInput {
   isPublic?: boolean;
   teamMode?: boolean;
   snippetOrigin?: SnippetOrigin;
+  deepDiveVariant?: DeepDiveVariant;
+}
+
+export interface DeepDivePromptState {
+  id: string;
+  prompt: string;
+  category: string;
+  variant: DeepDiveVariant;
+  totalAnswers: number;
+}
+
+export interface DeepDiveRevealEntry {
+  playerId: string;
+  playerName: string;
+  answerText: string | null;
+  depthMeters: number;
+  pointsAwarded: number;
+  collided: boolean;
+}
+
+export interface DeepDiveTopGem {
+  text: string;
+  depthMeters: number;
+  rank: number;
 }
 
 export interface TimelineCardItem {
@@ -94,6 +120,7 @@ export interface PublicRoomState {
   isPublic: boolean;
   teamMode: boolean;
   snippetOrigin: SnippetOrigin;
+  deepDiveVariant: DeepDiveVariant;
   mode: RoomMode;
   packId: string;
   packIds: string[];
@@ -111,6 +138,9 @@ export interface PublicRoomState {
   buzzedPlayerId: string | null;
   artistChoices: string[] | null;
   timelineAnchor: TimelineCardItem | null;
+  deepDivePrompt: DeepDivePromptState | null;
+  deepDiveReveals: DeepDiveRevealEntry[] | null;
+  deepDiveTopGems: DeepDiveTopGem[] | null;
   players: PublicRoomPlayer[];
   revealedTrack: RevealedTrackInfo | null;
   notice: string | null;
@@ -146,6 +176,7 @@ export type ClientWsMessage =
   | { type: 'submit_guess'; roundIndex: number; candidate: GuessSubmissionCandidate }
   | { type: 'submit_artist_choice'; roundIndex: number; choiceIndex: number }
   | { type: 'submit_timeline_slot'; roundIndex: number; slotIndex: number }
+  | { type: 'submit_deep_dive_answer'; roundIndex: number; text: string }
   | { type: 'switch_team'; team: TeamId }
   | { type: 'player_skip'; roundIndex: number }
   | { type: 'host_force_skip'; roundIndex: number }

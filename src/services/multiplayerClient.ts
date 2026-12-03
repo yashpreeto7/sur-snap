@@ -219,6 +219,10 @@ export class MultiplayerClient {
     this.send({ type: 'submit_timeline_slot', roundIndex, slotIndex });
   }
 
+  submitDeepDiveAnswer(roundIndex: number, text: string): void {
+    this.send({ type: 'submit_deep_dive_answer', roundIndex, text });
+  }
+
   switchTeam(team: TeamId): void {
     this.send({ type: 'switch_team', team });
   }

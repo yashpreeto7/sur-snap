@@ -1,17 +1,23 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Anchor,
   ArrowRight,
   Award,
   CalendarClock,
   Check,
+  ChevronDown,
   ExternalLink,
+  Film,
   Flame,
+  Gamepad2,
+  Grid2X2,
   HelpCircle,
   Home,
   Menu,
   Mic2,
   Plus,
   Radio,
+  Scale,
   SlidersHorizontal,
   Trash2,
   Users,
@@ -34,6 +40,18 @@ const TimelineGameView = lazy(() =>
 );
 const ArtistBlitzView = lazy(() =>
   import('./components/ArtistBlitzView').then((m) => ({ default: m.ArtistBlitzView })),
+);
+const DeepDiveView = lazy(() =>
+  import('./components/arcade/DeepDiveView').then((m) => ({ default: m.DeepDiveView })),
+);
+const ScaleDuelView = lazy(() =>
+  import('./components/arcade/ScaleDuelView').then((m) => ({ default: m.ScaleDuelView })),
+);
+const ConnectionsView = lazy(() =>
+  import('./components/arcade/ConnectionsView').then((m) => ({ default: m.ConnectionsView })),
+);
+const EmojiMoviesView = lazy(() =>
+  import('./components/arcade/EmojiMoviesView').then((m) => ({ default: m.EmojiMoviesView })),
 );
 import { BUILTIN_PACK_COUNTS, CATEGORIES } from './data/categories';
 import {
@@ -961,7 +979,29 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [appMode, handleSkip, handleTogglePlay, helpOpen, importOpen, manageTargetPack]);
 
+  const [arcadeMenuOpen, setArcadeMenuOpen] = useState(false);
+  const arcadeMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!arcadeMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (arcadeMenuRef.current && !arcadeMenuRef.current.contains(e.target as Node)) {
+        setArcadeMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setArcadeMenuOpen(false);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [arcadeMenuOpen]);
+
   const switchAppMode = (nextMode: AppMode, presetPackIds?: string[]) => {
+    setArcadeMenuOpen(false);
     if (nextMode !== appMode) {
       engineRef.current?.stop();
       setIsPlaying(false);
@@ -976,7 +1016,14 @@ export function App() {
 
   const arcadeScores = useMemo(() => {
     if (appMode !== 'home') {
-      return { timelineBest: 0, artistBest: 0 };
+      return {
+        timelineBest: 0,
+        artistBest: 0,
+        deepDiveBest: 0,
+        scaleBest: 0,
+        connectionsCleared: 0,
+        emojiBest: 0,
+      };
     }
     const readScore = (key: string): number => {
       try {
@@ -989,6 +1036,10 @@ export function App() {
     return {
       timelineBest: readScore('sursnap_timeline_best_v1'),
       artistBest: readScore('sursnap_artist_best_v1'),
+      deepDiveBest: readScore('sursnap_deepdive_best_v1'),
+      scaleBest: readScore('sursnap_scale_best_v1'),
+      connectionsCleared: readScore('sursnap_connections_best_v1'),
+      emojiBest: readScore('sursnap_emoji_best_v1'),
     };
   }, [appMode]);
 
@@ -1475,18 +1526,16 @@ export function App() {
               </button>
             )}
 
-            {/* Primary Navigation */}
+            {/* Compact Single-Row Primary Navigation */}
             <nav
               aria-label="Primary"
-              className="inline-flex items-center flex-wrap p-0.5 rounded-xl bg-[#131722] border border-white/[0.08] gap-0.5"
+              className="inline-flex items-center p-0.5 rounded-xl bg-[#131722] border border-white/[0.08] gap-0.5"
             >
               {(
                 [
                   { id: 'home', label: 'Home', icon: Home },
                   { id: 'solo', label: '0.1s Snap', icon: Radio },
                   { id: 'multiplayer', label: 'Live Rooms', icon: Users },
-                  { id: 'timeline', label: 'Timeline', icon: CalendarClock },
-                  { id: 'artist-snap', label: 'Artist Blitz', icon: Mic2 },
                 ] as const
               ).map((item) => {
                 const Icon = item.icon;
@@ -1497,7 +1546,7 @@ export function App() {
                     type="button"
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => switchAppMode(item.id)}
-                    className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                    className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                       isActive
                         ? 'bg-cyanNeon-500/20 text-cyanNeon-200 border border-cyanNeon-400/50 underline underline-offset-4 decoration-cyanNeon-400/80'
                         : 'text-slate-400 hover:text-white border border-transparent'
@@ -1508,6 +1557,68 @@ export function App() {
                   </button>
                 );
               })}
+
+              {/* Compact Arcade Switcher Dropdown */}
+              <div ref={arcadeMenuRef} className="relative">
+                {(() => {
+                  const arcadeModes = [
+                    { id: 'deep-dive', label: 'Deep Dive (Krillion)', icon: Anchor },
+                    { id: 'scale-duel', label: 'Scale Duel', icon: Scale },
+                    { id: 'connections', label: '4x4 Connections', icon: Grid2X2 },
+                    { id: 'emoji-movies', label: 'Cinema Emoji', icon: Film },
+                    { id: 'timeline', label: 'Song Timeline', icon: CalendarClock },
+                    { id: 'artist-snap', label: 'Artist Blitz', icon: Mic2 },
+                  ] as const;
+                  const activeArcade = arcadeModes.find((m) => m.id === appMode);
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        aria-expanded={arcadeMenuOpen}
+                        aria-haspopup="menu"
+                        onClick={() => setArcadeMenuOpen((prev) => !prev)}
+                        className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                          activeArcade
+                            ? 'bg-cyanNeon-500/20 text-cyanNeon-200 border border-cyanNeon-400/50'
+                            : 'text-slate-300 hover:text-white border border-transparent'
+                        }`}
+                      >
+                        <Gamepad2 size={13} aria-hidden="true" />
+                        <span>{activeArcade ? activeArcade.label : 'Arcade'}</span>
+                        <ChevronDown size={12} aria-hidden="true" />
+                      </button>
+
+                      {arcadeMenuOpen && (
+                        <div
+                          role="menu"
+                          className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-56 rounded-xl bg-[#101420] border border-white/[0.12] shadow-2xl p-1.5 z-50 flex flex-col gap-0.5"
+                        >
+                          {arcadeModes.map((item) => {
+                            const Icon = item.icon;
+                            const isCurrent = appMode === item.id;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                role="menuitem"
+                                onClick={() => switchAppMode(item.id)}
+                                className={`w-full px-3 py-2 rounded-lg text-left text-xs font-semibold inline-flex items-center gap-2 transition cursor-pointer ${
+                                  isCurrent
+                                    ? 'bg-cyanNeon-500/20 text-cyanNeon-200'
+                                    : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                                }`}
+                              >
+                                <Icon size={14} aria-hidden="true" />
+                                <span>{item.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
             </nav>
           </div>
 
@@ -1584,6 +1695,10 @@ export function App() {
                   customPackCount={customPlaylists.length}
                   timelineBestScore={arcadeScores.timelineBest}
                   artistBestScore={arcadeScores.artistBest}
+                  deepDiveBestScore={arcadeScores.deepDiveBest}
+                  scaleBestStreak={arcadeScores.scaleBest}
+                  connectionsCleared={arcadeScores.connectionsCleared}
+                  emojiBestScore={arcadeScores.emojiBest}
                   onLaunchMode={(mode, preset) => switchAppMode(mode, preset)}
                 />
               </Suspense>
@@ -1612,6 +1727,49 @@ export function App() {
                   audioEngine={arcadeEngine}
                   onBackHome={() => switchAppMode('home')}
                 />
+              </Suspense>
+            ) : appMode === 'deep-dive' ? (
+              <Suspense
+                fallback={
+                  <div className="py-16 text-center text-xs font-mono text-slate-400">
+                    Loading Deep Dive Trivia...
+                  </div>
+                }
+              >
+                <DeepDiveView
+                  onBackHome={() => switchAppMode('home')}
+                  onPlayMultiplayer={() => switchAppMode('multiplayer')}
+                />
+              </Suspense>
+            ) : appMode === 'scale-duel' ? (
+              <Suspense
+                fallback={
+                  <div className="py-16 text-center text-xs font-mono text-slate-400">
+                    Loading Scale Duel...
+                  </div>
+                }
+              >
+                <ScaleDuelView onBackHome={() => switchAppMode('home')} />
+              </Suspense>
+            ) : appMode === 'connections' ? (
+              <Suspense
+                fallback={
+                  <div className="py-16 text-center text-xs font-mono text-slate-400">
+                    Loading 4x4 Connections...
+                  </div>
+                }
+              >
+                <ConnectionsView onBackHome={() => switchAppMode('home')} />
+              </Suspense>
+            ) : appMode === 'emoji-movies' ? (
+              <Suspense
+                fallback={
+                  <div className="py-16 text-center text-xs font-mono text-slate-400">
+                    Loading Cinema Emoji Quiz...
+                  </div>
+                }
+              >
+                <EmojiMoviesView onBackHome={() => switchAppMode('home')} />
               </Suspense>
             ) : appMode === 'multiplayer' ? (
               mpRoom ? (
@@ -1643,6 +1801,9 @@ export function App() {
                   }
                   onSubmitTimelineSlot={(roundIdx, slotIndex) =>
                     getMpClient().submitTimelineSlot(roundIdx, slotIndex)
+                  }
+                  onSubmitDeepDiveAnswer={(roundIdx, text) =>
+                    getMpClient().submitDeepDiveAnswer(roundIdx, text)
                   }
                   onSwitchTeam={(team) => getMpClient().switchTeam(team)}
                   onSkipStep={(roundIdx) => getMpClient().skipStep(roundIdx)}

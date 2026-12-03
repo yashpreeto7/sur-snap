@@ -111,6 +111,11 @@ export function createMultiplayerRuntime(): MultiplayerRuntime {
             roomManager.submitTimelineSlot(playerId, msg.roundIndex, msg.slotIndex);
           }
           break;
+        case 'submit_deep_dive_answer':
+          if (typeof msg.text === 'string') {
+            roomManager.submitDeepDiveAnswer(playerId, msg.roundIndex, msg.text);
+          }
+          break;
         case 'switch_team':
           roomManager.switchTeam(playerId, msg.team);
           break;

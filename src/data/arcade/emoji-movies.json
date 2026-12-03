@@ -1,0 +1,362 @@
+[
+  {
+    "id": "mov-3-idiots",
+    "title": "3 Idiots",
+    "aliases": ["three idiots"],
+    "emojis": "🎓 🛵 🥚 🍼 🔧",
+    "year": 2009,
+    "hint": "Aamir Khan, R. Madhavan & Sharman Joshi at ICE",
+    "era": "2000s"
+  },
+  {
+    "id": "mov-ddlj",
+    "title": "Dilwale Dulhania Le Jayenge",
+    "aliases": ["ddlj", "dilwale dulhaniya le jayenge"],
+    "emojis": "🚂 🌾 🕊️ 🎸 ❤️",
+    "year": 1995,
+    "hint": "Raj & Simran meet on a Eurail trip and mustard fields",
+    "era": "90s"
+  },
+  {
+    "id": "mov-sholay",
+    "title": "Sholay",
+    "aliases": ["sholey"],
+    "emojis": "🪙 🏍️ 🤠 🔥 🚂",
+    "year": 1975,
+    "hint": "Jai, Veeru, Thakur & Gabbar Singh in Ramgarh",
+    "era": "Classics"
+  },
+  {
+    "id": "mov-lagaan",
+    "title": "Lagaan",
+    "aliases": ["lagaan once upon a time in india"],
+    "emojis": "🏏 🌧️ 🌾 🇬🇧 🥁",
+    "year": 2001,
+    "hint": "Champaner villagers challenge British officers to cricket",
+    "era": "2000s"
+  },
+  {
+    "id": "mov-znmd",
+    "title": "Zindagi Na Milegi Dobara",
+    "aliases": ["znmd"],
+    "emojis": "🍅 🤿 ✈️ 🐂 🇪🇸",
+    "year": 2011,
+    "hint": "Three friends take a bachelor road trip across Spain",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-hera-pheri",
+    "title": "Hera Pheri",
+    "aliases": ["heraferi"],
+    "emojis": "📞 👓 💰 🚗 😂",
+    "year": 2000,
+    "hint": "Baburao, Raju & Shyam intercept a wrong-number ransom call",
+    "era": "2000s"
+  },
+  {
+    "id": "mov-dangal",
+    "title": "Dangal",
+    "aliases": [],
+    "emojis": "🤼‍♀️ 🥇 ✂️ 🌾 🇮🇳",
+    "year": 2016,
+    "hint": "Mahavir Singh Phogat trains Geeta and Babita for Commonwealth gold",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-jab-we-met",
+    "title": "Jab We Met",
+    "aliases": ["jwm"],
+    "emojis": "🚆 💃 🏔️ ☕ 💔",
+    "year": 2007,
+    "hint": "Geet and Aditya miss their train in Ratlam",
+    "era": "2000s"
+  },
+  {
+    "id": "mov-chak-de",
+    "title": "Chak De India",
+    "aliases": ["chak de! india", "chakde india"],
+    "emojis": "🏑 👩🏽‍🤝‍👩🏾 ⏱️ 🏆 🇮🇳",
+    "year": 2007,
+    "hint": "Coach Kabir Khan leads the Indian women's hockey team for 70 minutes",
+    "era": "2000s"
+  },
+  {
+    "id": "mov-dil-chahta-hai",
+    "title": "Dil Chahta Hai",
+    "aliases": ["dch"],
+    "emojis": "🏰 🌊 🚗 🎨 📱",
+    "year": 2001,
+    "hint": "Akash, Sameer & Sid sitting on Chapora Fort in Goa",
+    "era": "2000s"
+  },
+  {
+    "id": "mov-pk",
+    "title": "PK",
+    "aliases": ["peekay"],
+    "emojis": "👽 📻 🥕 🛸 ❓",
+    "year": 2014,
+    "hint": "An alien loses his remote locket in Rajasthan",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-andhadhun",
+    "title": "Andhadhun",
+    "aliases": ["andha dhun"],
+    "emojis": "🎹 🕶️ 🐇 👁️ 🔍",
+    "year": 2018,
+    "hint": "A pianist pretending to be blind witnesses a crime in Pune",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-drishyam",
+    "title": "Drishyam",
+    "aliases": [],
+    "emojis": "📺 🍽️ 🚌 🌧️ 🕵️",
+    "year": 2015,
+    "hint": "Vijay Salgaonkar builds a watertight 2nd October alibi",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-kuch-kuch-hota-hai",
+    "title": "Kuch Kuch Hota Hai",
+    "aliases": ["kkhh"],
+    "emojis": "🏀 🏕️ 🧣 💌 ❤️",
+    "year": 1998,
+    "hint": "Pyaar dosti hai: Rahul, Anjali & Tina from St. Xavier's",
+    "era": "90s"
+  },
+  {
+    "id": "mov-gully-boy",
+    "title": "Gully Boy",
+    "aliases": ["gullyboy"],
+    "emojis": "🎤 🎧 🏙️ ✍️ 🔥",
+    "year": 2019,
+    "hint": "Murad rises from Dharavi's underground rap scene (Apna Time Aayega)",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-bahubali",
+    "title": "Baahubali",
+    "aliases": ["bahubali", "baahubali the beginning", "bahubali 1"],
+    "emojis": "🌊 👶 ⚔️ 🐘 👑",
+    "year": 2015,
+    "hint": "Shivudu climbs the massive waterfall to discover Mahishmati",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-rrr",
+    "title": "RRR",
+    "aliases": ["rise roar revolt"],
+    "emojis": "🔥 🌊 🐅 🤝 🕺",
+    "year": 2022,
+    "hint": "Ram & Bheem team up for Naatu Naatu under a railway bridge",
+    "era": "2020s"
+  },
+  {
+    "id": "mov-queen",
+    "title": "Queen",
+    "aliases": [],
+    "emojis": "👰 ✈️ 🗼 🍝 💃",
+    "year": 2014,
+    "hint": "Rani takes her solo honeymoon to Paris and Amsterdam",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-barfi",
+    "title": "Barfi",
+    "aliases": ["barfi!"],
+    "emojis": "🚲 🔇 🔔 🏔️ ❤️",
+    "year": 2012,
+    "hint": "Ranbir Kapoor & Priyanka Chopra in a Darjeeling slapstick romance",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-rockstar",
+    "title": "Rockstar",
+    "aliases": [],
+    "emojis": "🎸 💔 ❄️ 🎶 🎤",
+    "year": 2011,
+    "hint": "Janardhan Jakhar becomes Jordan after heartbreak",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-munna-bhai",
+    "title": "Munna Bhai MBBS",
+    "aliases": ["munnabhai mbbs", "munna bhai m.b.b.s."],
+    "emojis": "🩺 🤗 💐 👨‍⚕️ 😂",
+    "year": 2003,
+    "hint": "Circuit helps Munna pass medical college with Jadoo Ki Jhappi",
+    "era": "2000s"
+  },
+  {
+    "id": "mov-k3g",
+    "title": "Kabhi Khushi Kabhie Gham",
+    "aliases": ["k3g", "kabhi khushi kabhi gham"],
+    "emojis": "🚁 👨‍👩‍👦‍👦 🇬🇧 🕯️ 💃",
+    "year": 2001,
+    "hint": "Raichand family saga featuring Poo and a dramatic helicopter entry",
+    "era": "2000s"
+  },
+  {
+    "id": "mov-taare-zameen-par",
+    "title": "Taare Zameen Par",
+    "aliases": ["tzp", "like stars on earth"],
+    "emojis": "🎨 👦🏽 ✏️ 🌟 🖌️",
+    "year": 2007,
+    "hint": "Art teacher Nikumbh discovers young Ishaan's dyslexia",
+    "era": "2000s"
+  },
+  {
+    "id": "mov-swades",
+    "title": "Swades",
+    "aliases": [],
+    "emojis": "🛰️ 🚂 💡 🇮🇳 🌊",
+    "year": 2004,
+    "hint": "NASA scientist Mohan Bhargava builds hydro-electricity in Charanpur",
+    "era": "2000s"
+  },
+  {
+    "id": "mov-yjhd",
+    "title": "Yeh Jawaani Hai Deewani",
+    "aliases": ["yjhd", "ye jawani hai diwani"],
+    "emojis": "🎒 🏔️ ❄️ 💍 ✈️",
+    "year": 2013,
+    "hint": "Bunny, Naina, Avi & Aditi trek Manali and celebrate in Udaipur",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-tamasha",
+    "title": "Tamasha",
+    "aliases": [],
+    "emojis": "🎭 🇫🇷 🤖 📖 💔",
+    "year": 2015,
+    "hint": "Ved & Tara roleplay strangers in Corsica without real names",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-stree",
+    "title": "Stree",
+    "aliases": ["stree 1"],
+    "emojis": "👻 🏮 ✍️ 🪡 😱",
+    "year": 2018,
+    "hint": "O Stree Kal Aana written on Chanderi walls during Puja nights",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-bhool-bhulaiyaa",
+    "title": "Bhool Bhulaiyaa",
+    "aliases": ["bhool bhulaiya"],
+    "emojis": "🏰 🚪 🩰 🔔 🧠",
+    "year": 2007,
+    "hint": "Ami Je Tomar echoing behind locked palace doors for Dr. Aditya",
+    "era": "2000s"
+  },
+  {
+    "id": "mov-don",
+    "title": "Don",
+    "aliases": ["don 2006", "don 1978"],
+    "emojis": "🕶️ 💼 🚁 🚔 🔫",
+    "year": 2006,
+    "hint": "11 mulkon ki police chasing one mastermind",
+    "era": "2000s"
+  },
+  {
+    "id": "mov-chennai-express",
+    "title": "Chennai Express",
+    "aliases": [],
+    "emojis": "🚂 🥥 🧔🏽 🌅 ❤️",
+    "year": 2013,
+    "hint": "Rahul gets pulled onto a train to Rameshwaram with Meenamma",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-jawan",
+    "title": "Jawan",
+    "aliases": [],
+    "emojis": "🩹 🚇 🪖 🗳️ 🔥",
+    "year": 2023,
+    "hint": "A bandaged vigilante hijacks a Mumbai metro train",
+    "era": "2020s"
+  },
+  {
+    "id": "mov-pathaan",
+    "title": "Pathaan",
+    "aliases": [],
+    "emojis": "🕵️ ✈️ ❄️ 💣 🇮🇳",
+    "year": 2023,
+    "hint": "RAW agent JOCR unit clashes with Outfit X across frozen lakes",
+    "era": "2020s"
+  },
+  {
+    "id": "mov-12th-fail",
+    "title": "12th Fail",
+    "aliases": ["twelfth fail"],
+    "emojis": "📚 💡 🕯️ 📝 👮‍♂️",
+    "year": 2023,
+    "hint": "Manoj Sharma grinds in Mukherjee Nagar flour mill & library for UPSC",
+    "era": "2020s"
+  },
+  {
+    "id": "mov-laapataa-ladies",
+    "title": "Laapataa Ladies",
+    "aliases": ["lapata ladies"],
+    "emojis": "🚂 👰 🧣 🍵 🔍",
+    "year": 2023,
+    "hint": "Two brides get accidentally swapped under identical veils on a train",
+    "era": "2020s"
+  },
+  {
+    "id": "mov-kantara",
+    "title": "Kantara",
+    "aliases": [],
+    "emojis": "🌳 🔥 🥁 👺 ⚖️",
+    "year": 2022,
+    "hint": "Bhoota Kola folk spirit guards coastal Karnataka forest land",
+    "era": "2020s"
+  },
+  {
+    "id": "mov-bajrangi-bhaijaan",
+    "title": "Bajrangi Bhaijaan",
+    "aliases": ["bajrangi bhaijan"],
+    "emojis": "👧🏽 🤐 🚆 🇵🇰 🤝",
+    "year": 2015,
+    "hint": "Pavan journeys across the border to reunite Munni with her family",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-om-shanti-om",
+    "title": "Om Shanti Om",
+    "aliases": ["oso"],
+    "emojis": "🎬 🔥 🕯️ 🔁 ⭐",
+    "year": 2007,
+    "hint": "Junior artist Om Prakash Makhija is reborn 30 years later",
+    "era": "2000s"
+  },
+  {
+    "id": "mov-gangs-of-wasseypur",
+    "title": "Gangs of Wasseypur",
+    "aliases": ["gow", "wasseypur"],
+    "emojis": "⛏️ 🔫 🕶️ 🧨 🚂",
+    "year": 2012,
+    "hint": "Multi-generational coal mafia feud in Dhanbad",
+    "era": "2010s"
+  },
+  {
+    "id": "mov-devdas",
+    "title": "Devdas",
+    "aliases": [],
+    "emojis": "🕯️ 🥂 💔 💃 🚂",
+    "year": 2002,
+    "hint": "Paro, Chandramukhi & a tragic haveli gate",
+    "era": "2000s"
+  },
+  {
+    "id": "mov-ms-dhoni",
+    "title": "MS Dhoni The Untold Story",
+    "aliases": ["ms dhoni", "dhoni", "m.s. dhoni"],
+    "emojis": "🚂 🎫 🧤 🏏 🏆",
+    "year": 2016,
+    "hint": "Kharagpur ticket collector who hit the 2011 World Cup six",
+    "era": "2010s"
+  }
+]
