@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
+  CalendarClock,
   Check,
   ExternalLink,
   Flame,
   HelpCircle,
+  Home,
   Menu,
+  Mic2,
   Plus,
   Radio,
   SlidersHorizontal,
@@ -22,6 +25,16 @@ import { ManagePackDialog } from './components/ManagePackDialog';
 import { VolumeControl } from './components/VolumeControl';
 import { MultiplayerLobby } from './components/multiplayer/MultiplayerLobby';
 import { MultiplayerRoomView } from './components/multiplayer/MultiplayerRoomView';
+
+const HomeHubView = lazy(() =>
+  import('./components/HomeHubView').then((m) => ({ default: m.HomeHubView })),
+);
+const TimelineGameView = lazy(() =>
+  import('./components/TimelineGameView').then((m) => ({ default: m.TimelineGameView })),
+);
+const ArtistBlitzView = lazy(() =>
+  import('./components/ArtistBlitzView').then((m) => ({ default: m.ArtistBlitzView })),
+);
 import { BUILTIN_PACK_COUNTS, CATEGORIES } from './data/categories';
 import {
   getCachedCatalogTracks,
@@ -47,6 +60,7 @@ import {
   ATTEMPT_DURATIONS,
   MAX_PREVIEW_SECONDS,
   getSnippetStartOffset,
+  type AppMode,
   type CatalogTrack,
   type CategoryId,
   type CustomPlaylist,
@@ -143,8 +157,8 @@ export function App() {
   const initialRoomParam = useMemo(() => readRoomParamFromUrl(), []);
   const savedMpSession = useMemo(() => loadSavedMultiplayerSession(), []);
 
-  const [appMode, setAppMode] = useState<'solo' | 'multiplayer'>(() =>
-    initialRoomParam || savedMpSession ? 'multiplayer' : 'solo',
+  const [appMode, setAppMode] = useState<AppMode>(() =>
+    initialRoomParam || savedMpSession ? 'multiplayer' : 'home',
   );
   const [mpBusy, setMpBusy] = useState(false);
   const [mpError, setMpError] = useState<string | null>(null);
@@ -164,6 +178,7 @@ export function App() {
   });
 
   const [selectedPackIds, setSelectedPackIds] = useState<string[]>(['all-india']);
+  const activePackIdsRef = useRef<string[]>(['all-india']);
   const [mixMode, setMixMode] = useState<boolean>(false);
   const [loadedCatalog, setLoadedCatalog] = useState<CatalogTrack[]>(() =>
     getCachedCatalogTracks(),
@@ -296,19 +311,21 @@ export function App() {
   }, []);
 
   const [mpEngine] = useState(() => new AudioEngine(effectiveGain));
+  const [arcadeEngine] = useState(() => new AudioEngine(effectiveGain));
   const prevMpRoomRef = useRef<PublicRoomState | null>(null);
 
   useEffect(() => {
     volumeGainRef.current = effectiveGain;
     engineRef.current?.setVolume(effectiveGain);
     mpEngine.setVolume(effectiveGain);
+    arcadeEngine.setVolume(effectiveGain);
     soundCues.setVolume(effectiveGain);
     try {
       localStorage.setItem('sursnap_audio_volume_v1', JSON.stringify(audioPrefs));
     } catch {
       // Ignore storage failures
     }
-  }, [audioPrefs, effectiveGain, mpEngine]);
+  }, [arcadeEngine, audioPrefs, effectiveGain, mpEngine]);
 
   const handleChangeVolume = (nextPercent: number) => {
     const clamped = Math.max(0, Math.min(100, Math.round(nextPercent)));
@@ -396,9 +413,10 @@ export function App() {
     return () => {
       engineRef.current?.dispose();
       mpEngine.dispose();
+      arcadeEngine.dispose();
       mpClientRef.current?.disconnect();
     };
-  }, [getMpClient, initialRoomParam, mpEngine, savedMpSession]);
+  }, [arcadeEngine, getMpClient, initialRoomParam, mpEngine, savedMpSession]);
 
   const categoryCounts = BUILTIN_PACK_COUNTS;
 
@@ -442,7 +460,7 @@ export function App() {
     [],
   );
 
-  // Lazy-load split catalog packs cleanly (eager in Solo mode, idle preload in Multiplayer)
+  // Lazy-load split catalog packs cleanly (eager in Solo mode, idle preload elsewhere)
   useEffect(() => {
     let cancelled = false;
     if (appMode === 'solo') {
@@ -451,7 +469,11 @@ export function App() {
           if (cancelled) return;
           setLoadedCatalog(allTracks);
           setExtraSongs(extras);
-          setCurrentTrack((prev) => prev ?? drawNextTrack(['all-india'], [], allTracks));
+          setCurrentTrack(
+            (prev) =>
+              prev ??
+              drawNextTrack(activePackIdsRef.current, [], allTracks),
+          );
         },
       );
       return () => {
@@ -722,6 +744,7 @@ export function App() {
   ) => {
     const activePlaylists = playlistsOverride ?? customPlaylists;
     const normalized = normalizePackIds(nextPackIds);
+    activePackIdsRef.current = normalized;
     if (closeSidebar) {
       setMobileSidebarOpen(false);
     }
@@ -913,16 +936,36 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [appMode, handleSkip, handleTogglePlay, helpOpen, importOpen, manageTargetPack]);
 
-  const switchAppMode = (nextMode: 'solo' | 'multiplayer') => {
-    if (nextMode === appMode) return;
-    if (nextMode === 'multiplayer') {
-      getEngine().stop();
+  const switchAppMode = (nextMode: AppMode, presetPackIds?: string[]) => {
+    if (nextMode !== appMode) {
+      engineRef.current?.stop();
       setIsPlaying(false);
-    } else {
       mpEngine.stop();
+      arcadeEngine.stop();
+      setAppMode(nextMode);
     }
-    setAppMode(nextMode);
+    if (nextMode === 'solo' && presetPackIds && presetPackIds.length > 0) {
+      void applyPackSelection(presetPackIds);
+    }
   };
+
+  const arcadeScores = useMemo(() => {
+    if (appMode !== 'home') {
+      return { timelineBest: 0, artistBest: 0 };
+    }
+    const readScore = (key: string): number => {
+      try {
+        const val = Number(localStorage.getItem(key) ?? '0');
+        return Number.isFinite(val) ? val : 0;
+      } catch {
+        return 0;
+      }
+    };
+    return {
+      timelineBest: readScore('sursnap_timeline_best_v1'),
+      artistBest: readScore('sursnap_artist_best_v1'),
+    };
+  }, [appMode]);
 
   const handleMpCreateRoom = async (
     nickname: string,
@@ -1390,8 +1433,13 @@ export function App() {
                 </div>
               </>
             ) : (
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyanNeon-400 via-cyanNeon-500 to-cyanNeon-700 flex items-center justify-center border border-white/25">
+              <button
+                type="button"
+                onClick={() => switchAppMode('home')}
+                className="flex items-center gap-2.5 text-left cursor-pointer group"
+                title="SurSnap Home Hub"
+              >
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyanNeon-400 via-cyanNeon-500 to-cyanNeon-700 flex items-center justify-center border border-white/25 group-hover:brightness-110 transition">
                   <span className="font-display font-extrabold text-[11px] tracking-tight text-[#041318]">
                     0.1s
                   </span>
@@ -1399,42 +1447,43 @@ export function App() {
                 <span className="font-display font-extrabold text-sm tracking-tight text-white">
                   SurSnap
                 </span>
-              </div>
+              </button>
             )}
 
-            {/* Mode Switcher */}
-            <div
-              role="group"
-              aria-label="Game mode"
-              className="inline-flex items-center p-0.5 rounded-xl bg-[#131722] border border-white/[0.08]"
+            {/* Primary Navigation */}
+            <nav
+              aria-label="Primary"
+              className="inline-flex items-center flex-wrap p-0.5 rounded-xl bg-[#131722] border border-white/[0.08] gap-0.5"
             >
-              <button
-                type="button"
-                aria-pressed={appMode === 'solo'}
-                onClick={() => switchAppMode('solo')}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
-                  appMode === 'solo'
-                    ? 'bg-cyanNeon-500/20 text-cyanNeon-200 border border-cyanNeon-400/40'
-                    : 'text-slate-400 hover:text-white border border-transparent'
-                }`}
-              >
-                <Radio size={13} aria-hidden="true" />
-                <span>Solo</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={appMode === 'multiplayer'}
-                onClick={() => switchAppMode('multiplayer')}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
-                  appMode === 'multiplayer'
-                    ? 'bg-cyanNeon-500/20 text-cyanNeon-200 border border-cyanNeon-400/40'
-                    : 'text-slate-400 hover:text-white border border-transparent'
-                }`}
-              >
-                <Users size={13} aria-hidden="true" />
-                <span>Live Rooms</span>
-              </button>
-            </div>
+              {(
+                [
+                  { id: 'home', label: 'Home', icon: Home },
+                  { id: 'solo', label: '0.1s Snap', icon: Radio },
+                  { id: 'multiplayer', label: 'Live Rooms', icon: Users },
+                  { id: 'timeline', label: 'Timeline', icon: CalendarClock },
+                  { id: 'artist-snap', label: 'Artist Blitz', icon: Mic2 },
+                ] as const
+              ).map((item) => {
+                const Icon = item.icon;
+                const isActive = appMode === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => switchAppMode(item.id)}
+                    className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                      isActive
+                        ? 'bg-cyanNeon-500/20 text-cyanNeon-200 border border-cyanNeon-400/50 underline underline-offset-4 decoration-cyanNeon-400/80'
+                        : 'text-slate-400 hover:text-white border border-transparent'
+                    }`}
+                  >
+                    <Icon size={13} aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
           </div>
 
           <div className="flex items-center gap-2.5 ml-auto">
@@ -1497,7 +1546,49 @@ export function App() {
           <div className="w-full max-w-[1360px] mx-auto flex-1 rounded-2xl bg-gradient-to-b from-[#111520]/95 to-[#0C0F17]/98 border border-white/[0.08] shadow-[0_24px_64px_-16px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] px-4 sm:px-8 lg:px-10 pt-4 sm:pt-5 pb-4 flex flex-col justify-start relative">
             <div className="absolute inset-x-16 top-0 h-px bg-gradient-to-r from-transparent via-cyanNeon-400/50 to-transparent" />
 
-            {appMode === 'multiplayer' ? (
+            {appMode === 'home' ? (
+              <Suspense
+                fallback={
+                  <div className="py-16 text-center text-xs font-mono text-slate-400">
+                    Loading SurSnap Arcade...
+                  </div>
+                }
+              >
+                <HomeHubView
+                  stats={stats}
+                  customPackCount={customPlaylists.length}
+                  timelineBestScore={arcadeScores.timelineBest}
+                  artistBestScore={arcadeScores.artistBest}
+                  onLaunchMode={(mode, preset) => switchAppMode(mode, preset)}
+                />
+              </Suspense>
+            ) : appMode === 'timeline' ? (
+              <Suspense
+                fallback={
+                  <div className="py-16 text-center text-xs font-mono text-slate-400">
+                    Loading Song Timeline...
+                  </div>
+                }
+              >
+                <TimelineGameView
+                  audioEngine={arcadeEngine}
+                  onBackHome={() => switchAppMode('home')}
+                />
+              </Suspense>
+            ) : appMode === 'artist-snap' ? (
+              <Suspense
+                fallback={
+                  <div className="py-16 text-center text-xs font-mono text-slate-400">
+                    Loading Artist Blitz...
+                  </div>
+                }
+              >
+                <ArtistBlitzView
+                  audioEngine={arcadeEngine}
+                  onBackHome={() => switchAppMode('home')}
+                />
+              </Suspense>
+            ) : appMode === 'multiplayer' ? (
               mpRoom ? (
                 <MultiplayerRoomView
                   room={mpRoom}

@@ -28,6 +28,8 @@ export interface CategoryMeta {
   accent: string;
 }
 
+export type AppMode = 'home' | 'solo' | 'multiplayer' | 'timeline' | 'artist-snap';
+
 export interface CatalogTrack {
   id: number;
   title: string;
@@ -36,6 +38,7 @@ export interface CatalogTrack {
   albumName: string;
   artworkUrl: string;
   category: Exclude<CategoryId, 'all-india'>;
+  releaseYear?: number;
 }
 
 export type PlaylistSource = 'apple-music' | 'youtube' | 'spotify';
