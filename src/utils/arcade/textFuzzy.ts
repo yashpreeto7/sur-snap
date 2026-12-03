@@ -44,3 +44,4 @@ export function isCloseTextMatch(guessRaw: string, targetRaw: string): boolean {
 
   return editDistance(guess, target) <= allowedDistance;
 }
+

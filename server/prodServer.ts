@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { handleWorldScaleRequest } from './arcade/worldScaleHandler.ts';
 import { handleImportPlaylistRequest, sendJson } from './importPlaylistHandler.ts';
 import { createMultiplayerRuntime } from './multiplayer/wsServer.ts';
 
@@ -85,6 +86,11 @@ async function routeRequest(req: IncomingMessage, res: ServerResponse): Promise<
 
   if (pathname === '/api/import-playlist') {
     await handleImportPlaylistRequest(req, res);
+    return;
+  }
+
+  if (pathname === '/api/arcade/world-scale') {
+    await handleWorldScaleRequest(req, res);
     return;
   }
 

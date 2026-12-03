@@ -10,6 +10,9 @@ import {
 export const EMOJI_BEST_KEY = 'sursnap_emoji_best_v1';
 const RUN_SIZE = 10;
 
+type EraFilter = 'All' | 'Bollywood' | 'Pan-India' | 'Classics' | 'Hollywood';
+const ERA_FILTERS: EraFilter[] = ['All', 'Bollywood', 'Pan-India', 'Classics', 'Hollywood'];
+
 function readBestScore(): number {
   try {
     const raw = localStorage.getItem(EMOJI_BEST_KEY);
@@ -28,13 +31,14 @@ function saveBestScore(score: number): void {
   }
 }
 
-function pickRunPuzzles(all: EmojiMoviePuzzle[]): EmojiMoviePuzzle[] {
-  const copy = [...all];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
+function pickRunPuzzles(all: EmojiMoviePuzzle[], era: EraFilter): EmojiMoviePuzzle[] {
+  const filtered = era === 'All' ? all : all.filter((m) => m.era === era);
+  const pool = filtered.length > 0 ? [...filtered] : [...all];
+  for (let i = pool.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
+    [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return copy.slice(0, Math.min(RUN_SIZE, copy.length));
+  return pool.slice(0, Math.min(RUN_SIZE, pool.length));
 }
 
 interface EmojiMoviesViewProps {
@@ -43,6 +47,7 @@ interface EmojiMoviesViewProps {
 
 export function EmojiMoviesView({ onBackHome }: EmojiMoviesViewProps) {
   const [catalog, setCatalog] = useState<EmojiMoviePuzzle[]>([]);
+  const [era, setEra] = useState<EraFilter>('All');
   const [runList, setRunList] = useState<EmojiMoviePuzzle[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -65,7 +70,7 @@ export function EmojiMoviesView({ onBackHome }: EmojiMoviesViewProps) {
       .then((movies) => {
         if (cancelled) return;
         setCatalog(movies);
-        setRunList(pickRunPuzzles(movies));
+        setRunList(pickRunPuzzles(movies, 'All'));
         setLoading(false);
       })
       .catch(() => {
@@ -84,8 +89,9 @@ export function EmojiMoviesView({ onBackHome }: EmojiMoviesViewProps) {
       ? suggestEmojiMovies(query, catalog, 5)
       : [];
 
-  const startFreshRun = () => {
-    setRunList(pickRunPuzzles(catalog));
+  const startFreshRun = (nextEra: EraFilter = era) => {
+    setEra(nextEra);
+    setRunList(pickRunPuzzles(catalog, nextEra));
     setRoundIdx(0);
     setHintLevel(0);
     setQuery('');
@@ -133,7 +139,7 @@ export function EmojiMoviesView({ onBackHome }: EmojiMoviesViewProps) {
       aria-label="Cinema Emoji Quiz"
       className="w-full max-w-3xl mx-auto flex flex-col gap-5 py-1"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBackHome}
@@ -143,14 +149,31 @@ export function EmojiMoviesView({ onBackHome }: EmojiMoviesViewProps) {
           <span>Home</span>
         </button>
 
-        <button
-          type="button"
-          onClick={startFreshRun}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer"
-        >
-          <RotateCcw size={13} aria-hidden="true" />
-          <span>New Sprint</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Cinema category">
+          {ERA_FILTERS.map((opt) => (
+            <button
+              key={opt}
+              type="button"
+              aria-pressed={era === opt}
+              onClick={() => startFreshRun(opt)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                era === opt
+                  ? 'bg-rose-500/20 border-rose-400 text-rose-200'
+                  : 'bg-[#090B11] border-white/[0.09] text-slate-400 hover:text-white'
+              }`}
+            >
+              {opt === 'All' ? `All (${catalog.length || '...'})` : opt}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => startFreshRun()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer"
+          >
+            <RotateCcw size={13} aria-hidden="true" />
+            <span>New 10</span>
+          </button>
+        </div>
       </div>
 
       {/* Header Strip */}
@@ -158,7 +181,7 @@ export function EmojiMoviesView({ onBackHome }: EmojiMoviesViewProps) {
         <div>
           <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.14em] text-rose-300">
             <Film size={13} aria-hidden="true" />
-            <span>Indian Blockbusters Decoded · 10-Film Sprint</span>
+            <span>{catalog.length || 130}+ Films Decoded · 10-Film Sprint</span>
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white mt-1">
             Cinema Emoji Quiz
@@ -208,7 +231,7 @@ export function EmojiMoviesView({ onBackHome }: EmojiMoviesViewProps) {
           </div>
           <button
             type="button"
-            onClick={startFreshRun}
+            onClick={() => startFreshRun()}
             className="px-6 py-3 rounded-xl tactile-play-btn text-sm font-bold text-[#041318] cursor-pointer"
           >
             Play Next 10 Films
@@ -220,14 +243,13 @@ export function EmojiMoviesView({ onBackHome }: EmojiMoviesViewProps) {
         <div className="rounded-2xl bg-[#0D111B] border border-white/[0.09] p-5 sm:p-7 flex flex-col gap-5">
           <div className="rounded-2xl bg-[#090B11] border border-white/[0.08] py-8 px-4 text-center">
             <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-400 mb-3">
-              Guess the Movie From These Clues ({hintLevel === 0 ? 150 : hintLevel === 1 ? 100 : 60} pts)
+              {currentMovie.era} · Guess the Movie ({hintLevel === 0 ? 150 : hintLevel === 1 ? 100 : 60} pts)
             </div>
             <div className="text-4xl sm:text-5xl tracking-[0.22em] select-none" aria-label={currentMovie.emojis}>
               {currentMovie.emojis}
             </div>
           </div>
 
-          {/* Progressive Hints */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               {hintLevel >= 1 && (
@@ -270,7 +292,7 @@ export function EmojiMoviesView({ onBackHome }: EmojiMoviesViewProps) {
                     setQuery(e.target.value);
                     if (wrongMsg) setWrongMsg(null);
                   }}
-                  placeholder="Type movie title (or DDLJ, ZNMD, 3 Idiots...)"
+                  placeholder="Type movie title (DDLJ, RRR, Sholay, Inception...)"
                   className="flex-1 min-w-0 px-4 py-3 rounded-xl bg-[#090B11] border border-white/[0.12] focus:border-rose-400 outline-none text-sm text-white placeholder:text-slate-500"
                 />
                 <button

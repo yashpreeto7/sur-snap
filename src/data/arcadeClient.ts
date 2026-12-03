@@ -1,38 +1,30 @@
-import type { RarePrompt } from '../utils/arcade/deepDiveEngine';
-import type { ScaleDuelItem } from '../utils/arcade/scaleDuelEngine';
-import type { ConnectionsPuzzle } from '../utils/arcade/connectionsEngine';
 import type { EmojiMoviePuzzle } from '../utils/arcade/emojiMoviesEngine';
+import type { ScaleDuelItem } from '../utils/arcade/scaleDuelEngine';
 
-let rarePromptsCache: RarePrompt[] | null = null;
-let scaleDuelCache: ScaleDuelItem[] | null = null;
-let connectionsCache: ConnectionsPuzzle[] | null = null;
+export interface LiveScaleDataset {
+  source: string;
+  countryCount: number;
+  fetchedAt: string;
+  items: ScaleDuelItem[];
+}
+
+let worldScaleCache: LiveScaleDataset | null = null;
 let emojiMoviesCache: EmojiMoviePuzzle[] | null = null;
 
-export async function loadRarePrompts(): Promise<RarePrompt[]> {
-  if (rarePromptsCache) {
-    return rarePromptsCache;
+export async function loadLiveWorldScaleData(): Promise<LiveScaleDataset> {
+  if (worldScaleCache) {
+    return worldScaleCache;
   }
-  const mod = await import('./arcade/rare-prompts.json');
-  rarePromptsCache = mod.default as RarePrompt[];
-  return rarePromptsCache;
-}
-
-export async function loadScaleDuelItems(): Promise<ScaleDuelItem[]> {
-  if (scaleDuelCache) {
-    return scaleDuelCache;
+  const res = await fetch('/api/arcade/world-scale');
+  if (!res.ok) {
+    throw new Error('Could not fetch live country facts from server.');
   }
-  const mod = await import('./arcade/scale-duel.json');
-  scaleDuelCache = mod.default as ScaleDuelItem[];
-  return scaleDuelCache;
-}
-
-export async function loadConnectionsPuzzles(): Promise<ConnectionsPuzzle[]> {
-  if (connectionsCache) {
-    return connectionsCache;
+  const data = (await res.json()) as LiveScaleDataset;
+  if (!Array.isArray(data.items) || data.items.length < 2) {
+    throw new Error('Received empty country dataset.');
   }
-  const mod = await import('./arcade/connections-puzzles.json');
-  connectionsCache = mod.default as ConnectionsPuzzle[];
-  return connectionsCache;
+  worldScaleCache = data;
+  return data;
 }
 
 export async function loadEmojiMovies(): Promise<EmojiMoviePuzzle[]> {

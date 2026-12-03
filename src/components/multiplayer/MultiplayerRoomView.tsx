@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Anchor,
   ArrowRight,
   Award,
   BellRing,
@@ -53,7 +52,6 @@ import {
   type RoomTrackInput,
   type TeamId,
 } from '../../types/multiplayer';
-import type { DeepDiveVariant } from '../../utils/arcade/deepDiveEngine';
 import { describeTimelineSlotLabel } from '../../utils/timelineEngine';
 import { GuessInput } from '../GuessInput';
 
@@ -72,7 +70,6 @@ interface MultiplayerRoomViewProps {
   onSubmitGuess: (roundIndex: number, suggestion: SearchSuggestion) => void;
   onSubmitArtistChoice: (roundIndex: number, choiceIndex: number) => void;
   onSubmitTimelineSlot: (roundIndex: number, slotIndex: number) => void;
-  onSubmitDeepDiveAnswer: (roundIndex: number, text: string) => void;
   onSwitchTeam: (team: TeamId) => void;
   onSkipStep: (roundIndex: number) => void;
   onHostForceSkip: (roundIndex: number) => void;
@@ -90,7 +87,6 @@ const MODE_LABELS: Record<RoomMode, string> = {
   'buzz-in': 'Buzz-In',
   'artist-blitz': 'Artist Blitz',
   'song-timeline': 'Song Timeline',
-  'deep-dive': 'Deep Dive (Krillion)',
 };
 
 function getAttemptIdxForRoomStep(
@@ -253,7 +249,6 @@ export function MultiplayerRoomView({
   onSubmitGuess,
   onSubmitArtistChoice,
   onSubmitTimelineSlot,
-  onSubmitDeepDiveAnswer,
   onSwitchTeam,
   onSkipStep,
   onHostForceSkip,
@@ -304,11 +299,6 @@ export function MultiplayerRoomView({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [showRoomCode, setShowRoomCode] = useState(false);
   const [confirmKickId, setConfirmKickId] = useState<string | null>(null);
-  const [deepDiveDraft, setDeepDiveDraft] = useState<{ round: number; text: string }>({
-    round: 0,
-    text: '',
-  });
-  const deepDiveText = deepDiveDraft.round === room.currentRound ? deepDiveDraft.text : '';
   const [racePicked, setRacePicked] = useState<{
     round: number;
     atAttempt: number;
@@ -419,7 +409,7 @@ export function MultiplayerRoomView({
   // Auto-play newly unlocked snippet step in synchronized modes
   useEffect(() => {
     if (room.phase !== 'playing' || !audioBuffer) return;
-    if (room.mode === 'speed-race' || room.mode === 'deep-dive') return;
+    if (room.mode === 'speed-race') return;
     const key = `${room.currentRound}:${room.stepIndex}`;
     if (lastAutoPlayedKeyRef.current === key) return;
     lastAutoPlayedKeyRef.current = key;
@@ -506,12 +496,7 @@ export function MultiplayerRoomView({
       return room.phase === 'buzz-window' && room.buzzedPlayerId === myPlayer.id;
     }
     if (room.phase !== 'playing') return false;
-    if (
-      room.mode === 'classic-sync' ||
-      room.mode === 'artist-blitz' ||
-      room.mode === 'song-timeline' ||
-      room.mode === 'deep-dive'
-    ) {
+    if (room.mode === 'classic-sync' || room.mode === 'artist-blitz' || room.mode === 'song-timeline') {
       return (
         myPlayer.roundStatus !== 'skipped' &&
         myPlayer.roundStatus !== 'wrong' &&
@@ -689,7 +674,6 @@ export function MultiplayerRoomView({
                         <option value="buzz-in">Buzz-In</option>
                         <option value="artist-blitz">Artist Blitz</option>
                         <option value="song-timeline">Song Timeline</option>
-                        <option value="deep-dive">Deep Dive (Krillion)</option>
                       </select>
                     </div>
 
@@ -778,41 +762,13 @@ export function MultiplayerRoomView({
                     )}
                   </div>
 
-                  {room.mode === 'deep-dive' ? (
-                    <div className="flex flex-col gap-1.5">
-                      <label htmlFor="lobby-dd-variant" className="text-[11px] font-semibold text-slate-300">
-                        Deep Dive Scoring Rule
-                      </label>
-                      <select
-                        id="lobby-dd-variant"
-                        value={room.deepDiveVariant}
-                        onChange={(e) =>
-                          onUpdateSettings({
-                            mode: room.mode,
-                            packId: room.packId,
-                            packIds: roomPackIds,
-                            packName: room.packName,
-                            roundCount: room.roundCount,
-                            stepTimerSec: room.stepTimerSec,
-                            buzzTimeSec: room.buzzTimeSec,
-                            deepDiveVariant: e.target.value as DeepDiveVariant,
-                          })
-                        }
-                        className="px-3 py-2 rounded-lg bg-[#131722] border border-white/10 text-xs text-white max-w-xs"
-                      >
-                        <option value="deep-dive">Deep Dive (Rare = Higher, Collision = -50%)</option>
-                        <option value="crowd-pleaser">Crowd Pleaser (Popular #1 = 1000 pts)</option>
-                      </select>
-                    </div>
-                  ) : (
-                    <PackMultiPicker
-                      categories={CATEGORIES}
-                      packCounts={BUILTIN_PACK_COUNTS}
-                      customPlaylists={customPlaylists}
-                      selectedPackIds={roomPackIds}
-                      onChange={handleLobbyPackChange}
-                    />
-                  )}
+                  <PackMultiPicker
+                    categories={CATEGORIES}
+                    packCounts={BUILTIN_PACK_COUNTS}
+                    customPlaylists={customPlaylists}
+                    selectedPackIds={roomPackIds}
+                    onChange={handleLobbyPackChange}
+                  />
 
                   <fieldset className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#131722]/70 border border-white/[0.07] px-3 py-2.5">
                     <legend className="text-[11px] font-semibold text-slate-300 px-1">
@@ -1001,23 +957,12 @@ export function MultiplayerRoomView({
                       {room.teamMode ? '2 Teams (Cyan vs Amber)' : 'Free-for-All'}
                     </strong>
                   </div>
-                  {room.mode === 'deep-dive' ? (
-                    <div>
-                      <span className="text-slate-500">Rule:</span>{' '}
-                      <strong className="text-white">
-                        {room.deepDiveVariant === 'crowd-pleaser'
-                          ? 'Crowd Pleaser'
-                          : 'Deep Dive (Collision -50%)'}
-                      </strong>
-                    </div>
-                  ) : (
-                    <div>
-                      <span className="text-slate-500">Clip Start:</span>{' '}
-                      <strong className="text-white">
-                        {room.snippetOrigin === 'hook' ? 'Hook (~14s)' : 'Intro (0s)'}
-                      </strong>
-                    </div>
-                  )}
+                  <div>
+                    <span className="text-slate-500">Clip Start:</span>{' '}
+                    <strong className="text-white">
+                      {room.snippetOrigin === 'hook' ? 'Hook (~14s)' : 'Intro (0s)'}
+                    </strong>
+                  </div>
                 </div>
               )}
 
@@ -1112,7 +1057,7 @@ export function MultiplayerRoomView({
                     );
                   })}
                 </div>
-              ) : room.mode !== 'song-timeline' && room.mode !== 'deep-dive' ? (
+              ) : room.mode !== 'song-timeline' ? (
                 <div
                   className="grid grid-cols-6 gap-2 sm:gap-3"
                   role="group"
@@ -1203,57 +1148,6 @@ export function MultiplayerRoomView({
                         <span>Force Start Round</span>
                       </button>
                     )}
-                  </div>
-                ) : room.mode === 'deep-dive' ? (
-                  <div className="flex flex-col gap-3 w-full">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.12em] text-cyanNeon-300">
-                        <Anchor size={13} aria-hidden="true" />
-                        <span>
-                          {room.deepDivePrompt?.category ?? 'Trivia'} ·{' '}
-                          {room.deepDiveVariant === 'crowd-pleaser'
-                            ? 'Crowd Pleaser (Pick #1 Common)'
-                            : 'Krillion (Rarer = Higher, Same Pick = -50%)'}
-                        </span>
-                      </div>
-                      <span className="text-[11px] font-mono text-slate-400">
-                        {room.deepDivePrompt?.totalAnswers ?? 0} charted answers
-                      </span>
-                    </div>
-                    <h2 className="font-display text-lg sm:text-xl font-bold text-white leading-snug">
-                      {room.deepDivePrompt?.prompt ?? 'Loading prompt...'}
-                    </h2>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <span className="text-xs text-slate-400">
-                        {myPlayer?.roundStatus === 'ready'
-                          ? 'Answer locked! Waiting for the rest of the room...'
-                          : myPlayer?.roundStatus === 'skipped'
-                            ? 'Skipped — waiting for reveal...'
-                            : 'Everyone types simultaneously before timer ends.'}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {myPlayer?.roundStatus !== 'ready' &&
-                          myPlayer?.roundStatus !== 'skipped' && (
-                            <button
-                              type="button"
-                              onClick={() => onSkipStep(room.currentRound)}
-                              className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-slate-300 cursor-pointer"
-                            >
-                              Skip
-                            </button>
-                          )}
-                        {isHost && (
-                          <button
-                            type="button"
-                            onClick={() => onHostForceSkip(room.currentRound)}
-                            className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-xs font-semibold text-amber-200 inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <FastForward size={12} aria-hidden="true" />
-                            <span>Force Reveal</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
                   </div>
                 ) : (
                   <>
@@ -1575,41 +1469,6 @@ export function MultiplayerRoomView({
                     );
                   })()}
                 </div>
-              ) : room.mode === 'deep-dive' ? (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!canCurrentPlayerGuess || !deepDiveText.trim()) return;
-                    onSubmitDeepDiveAnswer(room.currentRound, deepDiveText.trim());
-                  }}
-                  className="flex flex-col sm:flex-row gap-2.5"
-                >
-                  <input
-                    type="text"
-                    disabled={!canCurrentPlayerGuess}
-                    value={deepDiveText}
-                    onChange={(e) =>
-                      setDeepDiveDraft({ round: room.currentRound, text: e.target.value })
-                    }
-                    placeholder={
-                      myPlayer?.roundStatus === 'ready'
-                        ? 'Answer locked in! Waiting on other players...'
-                        : myPlayer?.roundStatus === 'skipped'
-                          ? 'Round skipped — waiting on room reveal'
-                          : room.deepDiveVariant === 'crowd-pleaser'
-                            ? 'Type the #1 most obvious answer...'
-                            : 'Type a valid rare answer nobody else picks...'
-                    }
-                    className="flex-1 min-w-0 px-4 py-3 rounded-xl bg-[#090B11] border border-white/[0.12] focus:border-cyanNeon-400 outline-none text-sm text-white placeholder:text-slate-500 disabled:opacity-55"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!canCurrentPlayerGuess || !deepDiveText.trim()}
-                    className="px-5 py-3 rounded-xl tactile-play-btn text-sm font-bold text-[#041318] cursor-pointer shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
-                  >
-                    Lock Answer
-                  </button>
-                </form>
               ) : (
                 <GuessInput
                   catalog={localCatalog}
@@ -1637,75 +1496,9 @@ export function MultiplayerRoomView({
             </div>
           )}
 
-          {room.phase === 'round-reveal' && (room.revealedTrack || room.deepDiveReveals) && (
+          {room.phase === 'round-reveal' && room.revealedTrack && (
             <div className="flex flex-col gap-5">
-              {room.mode === 'deep-dive' && room.deepDiveReveals ? (
-                <div className="flex flex-col gap-4 rounded-xl bg-[#090B11] border border-cyanNeon-400/30 p-4 sm:p-5">
-                  <div>
-                    <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-cyanNeon-300">
-                      Round {room.currentRound + 1} · Depth &amp; Collision Reveal
-                    </div>
-                    <h2 className="font-display text-lg sm:text-xl font-bold text-white mt-0.5">
-                      {room.deepDivePrompt?.prompt}
-                    </h2>
-                  </div>
-
-                  <div className="flex flex-col gap-2">
-                    {room.deepDiveReveals.map((row) => (
-                      <div
-                        key={row.playerId}
-                        className={`px-3.5 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
-                          row.playerId === myPlayerId
-                            ? 'bg-cyanNeon-500/12 border-cyanNeon-400/45'
-                            : 'bg-white/[0.02] border-white/[0.07]'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-semibold text-white">{row.playerName}</span>
-                          <span className="text-slate-500">&rarr;</span>
-                          <span className={row.answerText ? 'font-semibold text-cyanNeon-200' : 'text-slate-500'}>
-                            {row.answerText ?? 'No answer'}
-                          </span>
-                          {row.collided && (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-[10px] font-mono font-bold text-amber-300">
-                              COLLISION -50%
-                            </span>
-                          )}
-                        </div>
-                        <div className="font-mono text-right shrink-0">
-                          {row.answerText && (
-                            <span className="text-slate-400 mr-2.5">{row.depthMeters}m</span>
-                          )}
-                          <strong className={row.pointsAwarded > 0 ? 'text-emerald-300' : 'text-slate-500'}>
-                            +{row.pointsAwarded} pts
-                          </strong>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {room.deepDiveTopGems && room.deepDiveTopGems.length > 0 && (
-                    <div className="pt-2 border-t border-white/[0.07]">
-                      <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-slate-400 mb-2">
-                        {room.deepDiveVariant === 'crowd-pleaser'
-                          ? 'Top Popular Answers'
-                          : 'Deepest Gems on Chart'}
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {room.deepDiveTopGems.map((gem) => (
-                          <span
-                            key={gem.text}
-                            className="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-[11px] text-slate-200 font-mono"
-                          >
-                            {gem.text} ({gem.depthMeters}m)
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : room.revealedTrack ? (
-                <div className="flex flex-col sm:flex-row items-center gap-4 rounded-xl bg-[#090B11] border border-cyanNeon-400/30 p-4">
+              <div className="flex flex-col sm:flex-row items-center gap-4 rounded-xl bg-[#090B11] border border-cyanNeon-400/30 p-4">
                 {room.revealedTrack.artworkUrl && (
                   <img
                     src={room.revealedTrack.artworkUrl}
@@ -1758,7 +1551,6 @@ export function MultiplayerRoomView({
                   )}
                 </div>
               </div>
-              ) : null}
 
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs text-slate-400">

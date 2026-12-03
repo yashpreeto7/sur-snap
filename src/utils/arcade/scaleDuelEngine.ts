@@ -1,4 +1,4 @@
-export type ScaleDeckId = 'all' | 'cricket' | 'landmarks' | 'cities' | 'cinema';
+export type ScaleDeckId = 'all' | 'population' | 'area' | 'borders';
 
 export interface ScaleDuelItem {
   id: string;
@@ -86,7 +86,7 @@ export function resolveScaleGuess(
 
 export function formatMetricValue(value: number, unit: string): string {
   const formatted = Number.isInteger(value)
-    ? value.toLocaleString('en-IN')
-    : value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    ? value.toLocaleString('en-US')
+    : value.toLocaleString('en-US', { maximumFractionDigits: 1 });
   return `${formatted} ${unit}`.trim();
 }

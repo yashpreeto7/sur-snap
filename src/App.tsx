@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Anchor,
   ArrowRight,
   Award,
   CalendarClock,
@@ -10,7 +9,6 @@ import {
   Film,
   Flame,
   Gamepad2,
-  Grid2X2,
   HelpCircle,
   Home,
   Menu,
@@ -41,14 +39,8 @@ const TimelineGameView = lazy(() =>
 const ArtistBlitzView = lazy(() =>
   import('./components/ArtistBlitzView').then((m) => ({ default: m.ArtistBlitzView })),
 );
-const DeepDiveView = lazy(() =>
-  import('./components/arcade/DeepDiveView').then((m) => ({ default: m.DeepDiveView })),
-);
 const ScaleDuelView = lazy(() =>
   import('./components/arcade/ScaleDuelView').then((m) => ({ default: m.ScaleDuelView })),
-);
-const ConnectionsView = lazy(() =>
-  import('./components/arcade/ConnectionsView').then((m) => ({ default: m.ConnectionsView })),
 );
 const EmojiMoviesView = lazy(() =>
   import('./components/arcade/EmojiMoviesView').then((m) => ({ default: m.EmojiMoviesView })),
@@ -1019,9 +1011,7 @@ export function App() {
       return {
         timelineBest: 0,
         artistBest: 0,
-        deepDiveBest: 0,
         scaleBest: 0,
-        connectionsCleared: 0,
         emojiBest: 0,
       };
     }
@@ -1036,9 +1026,7 @@ export function App() {
     return {
       timelineBest: readScore('sursnap_timeline_best_v1'),
       artistBest: readScore('sursnap_artist_best_v1'),
-      deepDiveBest: readScore('sursnap_deepdive_best_v1'),
       scaleBest: readScore('sursnap_scale_best_v1'),
-      connectionsCleared: readScore('sursnap_connections_best_v1'),
       emojiBest: readScore('sursnap_emoji_best_v1'),
     };
   }, [appMode]);
@@ -1562,9 +1550,7 @@ export function App() {
               <div ref={arcadeMenuRef} className="relative">
                 {(() => {
                   const arcadeModes = [
-                    { id: 'deep-dive', label: 'Deep Dive (Krillion)', icon: Anchor },
                     { id: 'scale-duel', label: 'Scale Duel', icon: Scale },
-                    { id: 'connections', label: '4x4 Connections', icon: Grid2X2 },
                     { id: 'emoji-movies', label: 'Cinema Emoji', icon: Film },
                     { id: 'timeline', label: 'Song Timeline', icon: CalendarClock },
                     { id: 'artist-snap', label: 'Artist Blitz', icon: Mic2 },
@@ -1695,9 +1681,7 @@ export function App() {
                   customPackCount={customPlaylists.length}
                   timelineBestScore={arcadeScores.timelineBest}
                   artistBestScore={arcadeScores.artistBest}
-                  deepDiveBestScore={arcadeScores.deepDiveBest}
                   scaleBestStreak={arcadeScores.scaleBest}
-                  connectionsCleared={arcadeScores.connectionsCleared}
                   emojiBestScore={arcadeScores.emojiBest}
                   onLaunchMode={(mode, preset) => switchAppMode(mode, preset)}
                 />
@@ -1728,19 +1712,6 @@ export function App() {
                   onBackHome={() => switchAppMode('home')}
                 />
               </Suspense>
-            ) : appMode === 'deep-dive' ? (
-              <Suspense
-                fallback={
-                  <div className="py-16 text-center text-xs font-mono text-slate-400">
-                    Loading Deep Dive Trivia...
-                  </div>
-                }
-              >
-                <DeepDiveView
-                  onBackHome={() => switchAppMode('home')}
-                  onPlayMultiplayer={() => switchAppMode('multiplayer')}
-                />
-              </Suspense>
             ) : appMode === 'scale-duel' ? (
               <Suspense
                 fallback={
@@ -1750,16 +1721,6 @@ export function App() {
                 }
               >
                 <ScaleDuelView onBackHome={() => switchAppMode('home')} />
-              </Suspense>
-            ) : appMode === 'connections' ? (
-              <Suspense
-                fallback={
-                  <div className="py-16 text-center text-xs font-mono text-slate-400">
-                    Loading 4x4 Connections...
-                  </div>
-                }
-              >
-                <ConnectionsView onBackHome={() => switchAppMode('home')} />
               </Suspense>
             ) : appMode === 'emoji-movies' ? (
               <Suspense
@@ -1801,9 +1762,6 @@ export function App() {
                   }
                   onSubmitTimelineSlot={(roundIdx, slotIndex) =>
                     getMpClient().submitTimelineSlot(roundIdx, slotIndex)
-                  }
-                  onSubmitDeepDiveAnswer={(roundIdx, text) =>
-                    getMpClient().submitDeepDiveAnswer(roundIdx, text)
                   }
                   onSwitchTeam={(team) => getMpClient().switchTeam(team)}
                   onSkipStep={(roundIdx) => getMpClient().skipStep(roundIdx)}

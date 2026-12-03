@@ -2,6 +2,7 @@ import type { Server as HttpServer } from 'node:http';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import { handleWorldScaleRequest } from './server/arcade/worldScaleHandler.ts';
 import { handleImportPlaylistRequest } from './server/importPlaylistHandler.ts';
 import { createMultiplayerRuntime } from './server/multiplayer/wsServer.ts';
 
@@ -21,6 +22,10 @@ function sursnapApiPlugin(): Plugin {
         const parsedUrl = new URL(req.url ?? '/', 'http://localhost');
         if (parsedUrl.pathname === '/api/import-playlist' && req.method === 'POST') {
           await handleImportPlaylistRequest(req, res);
+          return;
+        }
+        if (parsedUrl.pathname === '/api/arcade/world-scale' && req.method === 'GET') {
+          await handleWorldScaleRequest(req, res);
           return;
         }
         if (parsedUrl.pathname.startsWith('/api/rooms/')) {

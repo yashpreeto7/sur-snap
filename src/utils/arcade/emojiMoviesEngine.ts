@@ -52,3 +52,4 @@ export function suggestEmojiMovies(
     .slice(0, limit)
     .map((item) => item.movie);
 }
+

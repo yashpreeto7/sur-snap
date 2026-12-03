@@ -67,9 +67,7 @@ export type AppMode =
   | 'multiplayer'
   | 'timeline'
   | 'artist-snap'
-  | 'deep-dive'
   | 'scale-duel'
-  | 'connections'
   | 'emoji-movies';
 
 export interface CatalogTrack {

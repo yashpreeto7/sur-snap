@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, RotateCcw, Scale, Trophy } from 'lucide-react';
-import { loadScaleDuelItems } from '../../data/arcadeClient';
+import { ArrowDown, ArrowLeft, ArrowUp, Globe2, RotateCcw, Scale, Trophy } from 'lucide-react';
+import { loadLiveWorldScaleData } from '../../data/arcadeClient';
 import {
   createInitialScalePair,
   filterScaleItems,
@@ -15,11 +15,10 @@ import {
 export const SCALE_BEST_KEY = 'sursnap_scale_best_v1';
 
 const DECK_OPTIONS: Array<{ id: ScaleDeckId; label: string }> = [
-  { id: 'all', label: 'All Decks' },
-  { id: 'cricket', label: 'Cricket Runs' },
-  { id: 'cinema', label: 'Box Office' },
-  { id: 'landmarks', label: 'Heights' },
-  { id: 'cities', label: 'City Pop.' },
+  { id: 'all', label: 'All Country Metrics' },
+  { id: 'population', label: 'Population' },
+  { id: 'area', label: 'Land Area (km²)' },
+  { id: 'borders', label: 'Bordering Nations' },
 ];
 
 function readSavedBest(): number {
@@ -46,6 +45,8 @@ interface ScaleDuelViewProps {
 
 export function ScaleDuelView({ onBackHome }: ScaleDuelViewProps) {
   const [items, setItems] = useState<ScaleDuelItem[]>([]);
+  const [countryCount, setCountryCount] = useState(0);
+  const [apiSource, setApiSource] = useState('World Bank Open Data API');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -63,18 +64,22 @@ export function ScaleDuelView({ onBackHome }: ScaleDuelViewProps) {
 
   useEffect(() => {
     let cancelled = false;
-    loadScaleDuelItems()
-      .then((loaded) => {
+    loadLiveWorldScaleData()
+      .then((dataset) => {
         if (cancelled) return;
-        setItems(loaded);
-        const initial = createInitialScalePair(loaded, 'all');
+        setItems(dataset.items);
+        setCountryCount(dataset.countryCount);
+        setApiSource(dataset.source);
+        const initial = createInitialScalePair(dataset.items, 'all');
         setPair(initial);
         setUsedIds(initial ? [initial.anchor.id, initial.challenger.id] : []);
         setLoading(false);
       })
-      .catch(() => {
+      .catch((err) => {
         if (cancelled) return;
-        setLoadError('Could not load Scale Duel facts.');
+        setLoadError(
+          err instanceof Error ? err.message : 'Could not load live country facts.',
+        );
         setLoading(false);
       });
     return () => {
@@ -115,7 +120,6 @@ export function ScaleDuelView({ onBackHome }: ScaleDuelViewProps) {
     const nextAnchor = pair.challenger;
     const nextChallenger = pickNextScaleChallenger(pool, nextAnchor, usedIds);
     if (!nextChallenger) {
-      // Fallback to a fresh matching metric pair if deck exhausted
       const fresh = createInitialScalePair(items, deck);
       setPair(fresh);
       setUsedIds(fresh ? [fresh.anchor.id, fresh.challenger.id] : []);
@@ -141,7 +145,7 @@ export function ScaleDuelView({ onBackHome }: ScaleDuelViewProps) {
           <span>Home</span>
         </button>
 
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Fact deck filter">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Metric filter">
           {DECK_OPTIONS.map((opt) => (
             <button
               key={opt.id}
@@ -163,13 +167,22 @@ export function ScaleDuelView({ onBackHome }: ScaleDuelViewProps) {
       {/* Header Strip */}
       <div className="rounded-2xl bg-[#0B0E17] border border-amber-400/25 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.14em] text-amber-300">
+          <div className="inline-flex flex-wrap items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-amber-300">
             <Scale size={13} aria-hidden="true" />
-            <span>Same-Unit Fact Duels · Higher or Lower</span>
+            <span>World Country Duels · Higher or Lower</span>
+            {countryCount > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[10px]">
+                <Globe2 size={11} aria-hidden="true" />
+                <span>Live API · {countryCount} Countries</span>
+              </span>
+            )}
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white mt-1">
             Scale Duel
           </h1>
+          <p className="text-[11px] text-slate-400 mt-0.5">
+            Powered dynamically by {apiSource} ({items.length} comparable country cards)
+          </p>
         </div>
         <div className="flex items-center gap-3 shrink-0">
           <div className="px-3.5 py-2 rounded-xl bg-[#090B11] border border-white/[0.08] text-center">
@@ -185,24 +198,31 @@ export function ScaleDuelView({ onBackHome }: ScaleDuelViewProps) {
 
       {loading && (
         <div className="rounded-2xl bg-[#090B11] border border-white/[0.08] p-12 text-center text-xs font-mono text-slate-400">
-          Calibrating scales...
+          Fetching live country statistics across 200+ nations...
         </div>
       )}
 
       {!loading && loadError && (
-        <div className="rounded-2xl bg-rose-500/10 border border-rose-400/40 p-6 text-sm text-rose-200">
-          {loadError}
+        <div className="rounded-2xl bg-rose-500/10 border border-rose-400/40 p-6 text-sm text-rose-200 flex items-center justify-between gap-3">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-3 py-1.5 rounded-lg bg-white/10 text-xs font-semibold text-white cursor-pointer"
+          >
+            Retry
+          </button>
         </div>
       )}
 
       {!loading && !loadError && pair && (
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Anchor Card (Known Stat) */}
+            {/* Anchor Card */}
             <article className="rounded-2xl bg-[#0D111B] border border-white/[0.09] p-6 flex flex-col justify-between gap-4">
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
-                  Benchmark
+                  Benchmark Country · {pair.anchor.deck.toUpperCase()}
                 </span>
                 <h2 className="font-display text-2xl font-bold text-white mt-1">
                   {pair.anchor.label}
@@ -285,7 +305,7 @@ export function ScaleDuelView({ onBackHome }: ScaleDuelViewProps) {
                       onClick={handleContinue}
                       className="px-4 py-2.5 rounded-xl tactile-play-btn text-xs sm:text-sm font-bold text-[#041318] cursor-pointer shrink-0"
                     >
-                      Next Card &rarr;
+                      Next Country &rarr;
                     </button>
                   )}
                 </div>

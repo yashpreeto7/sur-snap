@@ -5,8 +5,6 @@ import {
   MAX_ROOM_PLAYERS,
   MULTIPLAYER_STEP_POINTS,
   STEP_TIMER_PRESETS,
-  type DeepDiveRevealEntry,
-  type DeepDiveTopGem,
   type GuessSubmissionCandidate,
   type PlayerRoundStatus,
   type PublicRoomPlayer,
@@ -23,13 +21,6 @@ import {
 } from '../../src/types/multiplayer.ts';
 import { buildArtistChoices } from '../../src/utils/artistQuizEngine.ts';
 import { evaluateGuess } from '../../src/utils/matching.ts';
-import {
-  getSortedRevealAnswers,
-  matchPromptAnswer,
-  type DeepDiveVariant,
-  type RarePrompt,
-} from '../../src/utils/arcade/deepDiveEngine.ts';
-import { pickRandomRarePrompt } from '../arcade/rarePromptsStore.ts';
 import { normalizePackIds } from '../../src/utils/packSelection.ts';
 import { evaluateTimelinePlacement, type TimelineTrack } from '../../src/utils/timelineEngine.ts';
 import {
@@ -66,12 +57,6 @@ interface InternalPlayer {
   joinedAt: number;
   timelineCards: TimelineCardItem[];
   pendingTimelineCorrect?: boolean;
-  deepDiveLockedAnswer?: {
-    text: string;
-    normalizedKey: string;
-    depthMeters: number;
-    basePoints: number;
-  };
 }
 
 export interface InternalRoom {
@@ -79,7 +64,6 @@ export interface InternalRoom {
   isPublic: boolean;
   teamMode: boolean;
   snippetOrigin: SnippetOrigin;
-  deepDiveVariant: DeepDiveVariant;
   mode: RoomMode;
   packId: string;
   packIds: string[];
@@ -100,10 +84,6 @@ export interface InternalRoom {
   currentRoundData: ResolvedRoundTrack | null;
   lastRevealedTrack: ResolvedRoundTrack['track'] | null;
   timelineAnchor: TimelineCardItem | null;
-  usedPromptIds: Set<string>;
-  currentRarePrompt: RarePrompt | null;
-  deepDiveReveals: DeepDiveRevealEntry[] | null;
-  deepDiveTopGems: DeepDiveTopGem[] | null;
   notice: string | null;
   players: Map<string, InternalPlayer>;
   activeTimer: ReturnType<typeof setTimeout> | null;
@@ -113,7 +93,6 @@ export interface InternalRoom {
 export interface RoomManagerOptions {
   nowFn?: () => number;
   trackResolver?: RoomTrackResolver;
-  rarePromptResolver?: (excludeIds: ReadonlySet<string>) => RarePrompt;
   onRoomUpdate?: (roomCode: string, state: PublicRoomState, recipientPlayerIds: string[]) => void;
   onPlayerMessage?: (playerId: string, message: ServerWsMessage) => void;
 }
@@ -132,16 +111,11 @@ function normalizeMode(raw: string): RoomMode {
     raw === 'speed-race' ||
     raw === 'buzz-in' ||
     raw === 'artist-blitz' ||
-    raw === 'song-timeline' ||
-    raw === 'deep-dive'
+    raw === 'song-timeline'
   ) {
     return raw;
   }
   return 'classic-sync';
-}
-
-function normalizeDeepDiveVariant(raw?: string): DeepDiveVariant {
-  return raw === 'crowd-pleaser' ? 'crowd-pleaser' : 'deep-dive';
 }
 
 function normalizeSnippetOrigin(raw?: string): SnippetOrigin {
@@ -210,7 +184,6 @@ function buildPublicState(room: InternalRoom, now: number): PublicRoomState {
     isPublic: room.isPublic,
     teamMode: room.teamMode,
     snippetOrigin: room.snippetOrigin,
-    deepDiveVariant: room.deepDiveVariant,
     mode: room.mode,
     packId: room.packId,
     packIds: room.packIds,
@@ -228,21 +201,6 @@ function buildPublicState(room: InternalRoom, now: number): PublicRoomState {
     buzzedPlayerId: room.buzzedPlayerId,
     artistChoices,
     timelineAnchor: room.mode === 'song-timeline' ? room.timelineAnchor : null,
-    deepDivePrompt:
-      room.mode === 'deep-dive' &&
-      room.currentRarePrompt &&
-      room.phase !== 'lobby' &&
-      room.phase !== 'finished'
-        ? {
-            id: room.currentRarePrompt.id,
-            prompt: room.currentRarePrompt.prompt,
-            category: room.currentRarePrompt.category,
-            variant: room.deepDiveVariant,
-            totalAnswers: room.currentRarePrompt.answers.length,
-          }
-        : null,
-    deepDiveReveals: showRevealed && room.mode === 'deep-dive' ? room.deepDiveReveals : null,
-    deepDiveTopGems: showRevealed && room.mode === 'deep-dive' ? room.deepDiveTopGems : null,
     players,
     revealedTrack: showRevealed ? room.lastRevealedTrack : null,
     notice: room.notice,
@@ -254,7 +212,6 @@ export class RoomManager {
   private readonly playerRoomIndex = new Map<string, string>();
   private readonly nowFn: () => number;
   private readonly trackResolver: RoomTrackResolver;
-  private readonly rarePromptResolver: (excludeIds: ReadonlySet<string>) => RarePrompt;
   private readonly onRoomUpdate?: (
     roomCode: string,
     state: PublicRoomState,
@@ -265,7 +222,6 @@ export class RoomManager {
   constructor(options: RoomManagerOptions = {}) {
     this.nowFn = options.nowFn ?? (() => Date.now());
     this.trackResolver = options.trackResolver ?? resolveNextRoundTrack;
-    this.rarePromptResolver = options.rarePromptResolver ?? ((ex) => pickRandomRarePrompt(ex));
     this.onRoomUpdate = options.onRoomUpdate;
     this.onPlayerMessage = options.onPlayerMessage;
   }
@@ -446,7 +402,6 @@ export class RoomManager {
       isPublic: Boolean(settings.isPublic),
       teamMode: Boolean(settings.teamMode),
       snippetOrigin: normalizeSnippetOrigin(settings.snippetOrigin),
-      deepDiveVariant: normalizeDeepDiveVariant(settings.deepDiveVariant),
       mode: normalizeMode(settings.mode),
       packId,
       packIds,
@@ -467,10 +422,6 @@ export class RoomManager {
       currentRoundData: null,
       lastRevealedTrack: null,
       timelineAnchor: null,
-      usedPromptIds: new Set<string>(),
-      currentRarePrompt: null,
-      deepDiveReveals: null,
-      deepDiveTopGems: null,
       notice: null,
       players: new Map(),
       activeTimer: null,
@@ -658,9 +609,6 @@ export class RoomManager {
     if (settings.snippetOrigin !== undefined) {
       room.snippetOrigin = normalizeSnippetOrigin(settings.snippetOrigin);
     }
-    if (settings.deepDiveVariant !== undefined) {
-      room.deepDiveVariant = normalizeDeepDiveVariant(settings.deepDiveVariant);
-    }
     if (customTracks !== undefined) {
       room.customTracks = sanitizeCustomTracks(customTracks);
     }
@@ -689,10 +637,6 @@ export class RoomManager {
     if (room.players.size === 0) return;
 
     room.usedTrackKeys.clear();
-    room.usedPromptIds.clear();
-    room.currentRarePrompt = null;
-    room.deepDiveReveals = null;
-    room.deepDiveTopGems = null;
     room.lastRevealedTrack = null;
     room.notice = null;
     room.currentRound = 0;
@@ -703,25 +647,19 @@ export class RoomManager {
       for (const player of room.players.values()) {
         player.timelineCards = [anchor];
         player.pendingTimelineCorrect = undefined;
-        player.deepDiveLockedAnswer = undefined;
       }
     } else {
       room.timelineAnchor = null;
       for (const player of room.players.values()) {
         player.timelineCards = [];
         player.pendingTimelineCorrect = undefined;
-        player.deepDiveLockedAnswer = undefined;
       }
     }
 
-    if (room.mode === 'deep-dive') {
-      room.totalRounds = room.roundCount;
-    } else {
-      const hasBuiltinPack = room.packIds.some((id) => !id.startsWith('custom:'));
-      const onlyCustom = room.packIds.length > 0 && !hasBuiltinPack;
-      const availableCustomCount = onlyCustom ? room.customTracks.length : room.roundCount;
-      room.totalRounds = Math.max(1, Math.min(room.roundCount, availableCustomCount || room.roundCount));
-    }
+    const hasBuiltinPack = room.packIds.some((id) => !id.startsWith('custom:'));
+    const onlyCustom = room.packIds.length > 0 && !hasBuiltinPack;
+    const availableCustomCount = onlyCustom ? room.customTracks.length : room.roundCount;
+    room.totalRounds = Math.max(1, Math.min(room.roundCount, availableCustomCount || room.roundCount));
 
     await this.beginRound(room, 0);
   }
@@ -1011,65 +949,6 @@ export class RoomManager {
     this.checkTimelineCompletion(room);
   }
 
-  submitDeepDiveAnswer(playerId: string, roundIndex: number, textRaw: string): void {
-    const room = this.getRoomForPlayer(playerId);
-    if (
-      !room ||
-      room.mode !== 'deep-dive' ||
-      room.phase !== 'playing' ||
-      room.currentRound !== roundIndex ||
-      !room.currentRarePrompt
-    ) {
-      return;
-    }
-
-    const player = room.players.get(playerId);
-    if (
-      !player ||
-      !player.connected ||
-      player.deepDiveLockedAnswer !== undefined ||
-      player.roundStatus === 'skipped'
-    ) {
-      return;
-    }
-
-    const trimmed = textRaw.trim();
-    if (!trimmed) return;
-
-    this.touchIdleTimer(room);
-
-    const match = matchPromptAnswer(trimmed, room.currentRarePrompt, room.deepDiveVariant);
-    if (!match.matched || !match.entry) {
-      this.sendDirect(playerId, {
-        type: 'guess_feedback',
-        roundIndex,
-        status: 'wrong',
-        message: 'Not recognized on the depth chart — try another valid answer!',
-        pointsAwarded: 0,
-      });
-      return;
-    }
-
-    player.deepDiveLockedAnswer = {
-      text: match.entry.text,
-      normalizedKey: match.normalizedKey,
-      depthMeters: match.depthMeters,
-      basePoints: match.points,
-    };
-    player.stepGuessed = true;
-    player.roundStatus = 'ready';
-
-    this.sendDirect(playerId, {
-      type: 'guess_feedback',
-      roundIndex,
-      status: 'correct',
-      message: `Locked "${match.entry.text}" (${match.depthMeters}m depth · ${match.points} base pts). Collisions resolved at reveal!`,
-      pointsAwarded: match.points,
-    });
-
-    this.checkDeepDiveCompletion(room);
-  }
-
   playerSkip(playerId: string, roundIndex: number): void {
     const room = this.getRoomForPlayer(playerId);
     if (!room || room.currentRound !== roundIndex || room.phase !== 'playing') return;
@@ -1093,14 +972,6 @@ export class RoomManager {
       player.stepGuessed = true;
       player.roundStatus = 'skipped';
       this.checkTimelineCompletion(room);
-      return;
-    }
-
-    if (room.mode === 'deep-dive') {
-      if (player.deepDiveLockedAnswer !== undefined || player.roundStatus === 'skipped') return;
-      player.stepGuessed = true;
-      player.roundStatus = 'skipped';
-      this.checkDeepDiveCompletion(room);
       return;
     }
 
@@ -1347,10 +1218,6 @@ export class RoomManager {
         this.checkTimelineCompletion(room);
         return;
       }
-      if (room.mode === 'deep-dive') {
-        this.checkDeepDiveCompletion(room);
-        return;
-      }
       if (room.mode === 'speed-race') {
         this.checkRaceCompletion(room);
         return;
@@ -1402,9 +1269,6 @@ export class RoomManager {
     room.buzzedPlayerId = null;
     room.currentRoundData = null;
     room.lastRevealedTrack = null;
-    room.currentRarePrompt = null;
-    room.deepDiveReveals = null;
-    room.deepDiveTopGems = null;
 
     for (const player of room.players.values()) {
       player.roundStatus = 'idle';
@@ -1412,23 +1276,6 @@ export class RoomManager {
       player.stepGuessed = false;
       player.roundPointsDelta = 0;
       player.pendingTimelineCorrect = undefined;
-      player.deepDiveLockedAnswer = undefined;
-    }
-
-    if (room.mode === 'deep-dive') {
-      const prompt = this.rarePromptResolver(room.usedPromptIds);
-      room.usedPromptIds.add(prompt.id);
-      room.currentRarePrompt = prompt;
-      room.phase = 'playing';
-      room.notice = null;
-      for (const player of room.players.values()) {
-        if (player.connected) {
-          player.roundStatus = 'guessing';
-        }
-      }
-      this.scheduleStepWindow(room, room.stepTimerSec === 0 ? null : room.stepTimerSec * 1000);
-      this.broadcastRoom(room);
-      return;
     }
 
     this.broadcastRoom(room);
@@ -1537,7 +1384,7 @@ export class RoomManager {
     const maxSteps =
       room.mode === 'artist-blitz'
         ? 2
-        : room.mode === 'song-timeline' || room.mode === 'deep-dive'
+        : room.mode === 'song-timeline'
           ? 1
           : TOTAL_STEPS;
 
@@ -1579,18 +1426,6 @@ export class RoomManager {
     if (
       connected.length > 0 &&
       connected.every((p) => p.pendingTimelineCorrect !== undefined)
-    ) {
-      this.enterRoundReveal(room);
-      return;
-    }
-    this.broadcastRoom(room);
-  }
-
-  private checkDeepDiveCompletion(room: InternalRoom): void {
-    const connected = [...room.players.values()].filter((p) => p.connected);
-    if (
-      connected.length > 0 &&
-      connected.every((p) => p.deepDiveLockedAnswer !== undefined || p.roundStatus === 'skipped')
     ) {
       this.enterRoundReveal(room);
       return;
@@ -1675,59 +1510,6 @@ export class RoomManager {
 
   private enterRoundReveal(room: InternalRoom): void {
     this.clearActiveTimer(room);
-
-    if (room.mode === 'deep-dive' && room.currentRarePrompt) {
-      const counts = new Map<string, number>();
-      for (const player of room.players.values()) {
-        if (player.deepDiveLockedAnswer) {
-          const key = player.deepDiveLockedAnswer.normalizedKey;
-          counts.set(key, (counts.get(key) ?? 0) + 1);
-        }
-      }
-
-      const reveals: DeepDiveRevealEntry[] = [];
-      for (const player of room.players.values()) {
-        const locked = player.deepDiveLockedAnswer;
-        if (locked) {
-          const collided =
-            room.deepDiveVariant === 'deep-dive' && (counts.get(locked.normalizedKey) ?? 0) >= 2;
-          const pts = collided ? Math.round(locked.basePoints * 0.5) : locked.basePoints;
-          player.score += pts;
-          player.roundPointsDelta = pts;
-          player.roundStatus = 'solved';
-          reveals.push({
-            playerId: player.id,
-            playerName: player.name,
-            answerText: locked.text,
-            depthMeters: locked.depthMeters,
-            pointsAwarded: pts,
-            collided,
-          });
-        } else if (player.connected) {
-          player.roundStatus = 'wrong';
-          player.roundPointsDelta = 0;
-          reveals.push({
-            playerId: player.id,
-            playerName: player.name,
-            answerText: null,
-            depthMeters: 0,
-            pointsAwarded: 0,
-            collided: false,
-          });
-        }
-        player.deepDiveLockedAnswer = undefined;
-      }
-
-      reveals.sort((a, b) => b.pointsAwarded - a.pointsAwarded);
-      room.deepDiveReveals = reveals;
-      room.deepDiveTopGems = getSortedRevealAnswers(room.currentRarePrompt, room.deepDiveVariant)
-        .slice(0, 6)
-        .map((item) => ({
-          text: item.text,
-          depthMeters: item.depthMeters,
-          rank: item.rank,
-        }));
-    }
 
     if (room.mode === 'song-timeline' && room.currentRoundData) {
       const revealed = room.currentRoundData.track;

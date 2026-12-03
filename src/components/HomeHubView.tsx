@@ -1,10 +1,9 @@
 import {
-  Anchor,
   ArrowRight,
   CalendarClock,
   Disc3,
   Film,
-  Grid2X2,
+  Globe2,
   Mic2,
   Radio,
   Scale,
@@ -20,9 +19,7 @@ interface HomeHubViewProps {
   customPackCount: number;
   timelineBestScore: number;
   artistBestScore: number;
-  deepDiveBestScore: number;
   scaleBestStreak: number;
-  connectionsCleared: number;
   emojiBestScore: number;
   onLaunchMode: (mode: AppMode, presetPackIds?: string[]) => void;
 }
@@ -39,9 +36,7 @@ export function HomeHubView({
   customPackCount,
   timelineBestScore,
   artistBestScore,
-  deepDiveBestScore,
   scaleBestStreak,
-  connectionsCleared,
   emojiBestScore,
   onLaunchMode,
 }: HomeHubViewProps) {
@@ -54,13 +49,13 @@ export function HomeHubView({
         <div className="max-w-2xl">
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-cyanNeon-500/15 border border-cyanNeon-400/35 text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-cyanNeon-300 mb-3">
             <Sparkles size={13} aria-hidden="true" />
-            <span>SurSnap Arcade · Music, Trivia &amp; Brain Games</span>
+            <span>SurSnap Arcade · Music, World &amp; Cinema Games</span>
           </div>
           <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
-            Play <span className="text-cyanNeon-300">8 Games</span> — Music Snap, Live Rooms &amp; Daily Arcade
+            Play <span className="text-cyanNeon-300">6 Games</span> — Live Audio Snap, World Stats &amp; Cinema Quiz
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 mt-2.5 leading-relaxed">
-            Zero login. Jump into 0.1-second Indian music challenges, Krillion-style Deep Dive rare trivia with friends, same-unit Higher/Lower duels, 4x4 Desi Connections, and Cinema Emoji sprints.
+            Zero login. Race friends in 0.1s song rooms, sort tracks on your Song Timeline, battle live stats across 249 countries in Scale Duel, or decode 130+ Bollywood, Pan-Indian &amp; Hollywood films from emojis.
           </p>
         </div>
 
@@ -83,10 +78,10 @@ export function HomeHubView({
           </div>
           <div className="rounded-xl bg-[#090C14]/90 border border-white/[0.08] px-3.5 py-3 text-center">
             <div className="font-mono text-lg sm:text-xl font-bold text-amber-300">
-              8
+              249
             </div>
             <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mt-0.5">
-              Arcade Games
+              Live Countries
             </div>
           </div>
         </div>
@@ -99,7 +94,7 @@ export function HomeHubView({
             id="section-music-games"
             className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-cyanNeon-300"
           >
-            01 · Music Ear &amp; Rhythm Games
+            01 · Music Ear &amp; Party Games
           </h2>
           <span className="text-[11px] text-slate-500">Solo + Live Multiplayer</span>
         </div>
@@ -156,7 +151,7 @@ export function HomeHubView({
                     Live Party Rooms
                   </h3>
                   <p className="text-[11px] font-mono uppercase tracking-wider text-emerald-300">
-                    Up to 12 Players · 6 Room Modes
+                    Up to 12 Players · 5 Live Modes
                   </p>
                 </div>
               </div>
@@ -166,7 +161,7 @@ export function HomeHubView({
             </header>
 
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Classic Sync, Speed Race, Buzz-In, Artist Blitz, Song Timeline, and Deep Dive (Krillion) — with Team Cyan vs Team Amber, Hook starts, and public lobbies.
+              Classic Sync, Speed Race, Buzz-In, Artist Blitz, and Song Timeline — with Team Cyan vs Team Amber, Hook starts, host kick/skip, and public lobbies.
             </p>
 
             <footer>
@@ -286,152 +281,54 @@ export function HomeHubView({
         </div>
       </section>
 
-      {/* SECTION 2: PARTY TRIVIA (KRILLION-STYLE) */}
-      <section aria-labelledby="section-party-trivia" className="flex flex-col gap-3.5">
+      {/* SECTION 2: WORLD API & CINEMA ARCADE */}
+      <section aria-labelledby="section-world-cinema" className="flex flex-col gap-3.5">
         <div className="flex items-center justify-between gap-2">
           <h2
-            id="section-party-trivia"
-            className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-indigo-300"
-          >
-            02 · Trivia &amp; Mind Games (Krillion Edition)
-          </h2>
-          <span className="text-[11px] text-slate-500">Outthink the crowd</span>
-        </div>
-
-        <article className="rounded-2xl bg-gradient-to-br from-indigo-500/[0.12] via-[#0E121C]/95 to-[#0A0D16] border border-indigo-400/35 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-lg">
-          <div className="flex flex-col gap-2 max-w-2xl">
-            <div className="flex items-center gap-3">
-              <span className="w-11 h-11 rounded-xl bg-indigo-500/20 border border-indigo-400/45 flex items-center justify-center text-indigo-300 shrink-0">
-                <Anchor size={20} aria-hidden="true" />
-              </span>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-display text-xl font-bold text-white">
-                    Deep Dive Trivia (Krillion)
-                  </h3>
-                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200">
-                    NEW · Solo + Live Collision Mode
-                  </span>
-                  {deepDiveBestScore > 0 && (
-                    <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-amber-300 inline-flex items-center gap-1">
-                      <Trophy size={11} aria-hidden="true" />
-                      <span>Best: {deepDiveBestScore}</span>
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed">
-                  Think deeper than the obvious! Every valid answer maps to an ocean depth from 100m to 1,000m — rarer answers score huge, or flip to Crowd Pleaser to chase the #1 pick. In Live Rooms, picking the same answer as a friend triggers a 50% Crowd Penalty.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => onLaunchMode('deep-dive')}
-              className="px-5 py-2.5 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/35 border border-indigo-400/50 text-xs sm:text-sm font-bold text-indigo-100 inline-flex items-center justify-center gap-2 transition cursor-pointer"
-            >
-              <span>Play Solo Dive</span>
-              <ArrowRight size={15} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onLaunchMode('multiplayer')}
-              className="px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs sm:text-sm font-semibold text-white inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
-            >
-              <Users size={14} aria-hidden="true" />
-              <span>Live Party Mode</span>
-            </button>
-          </div>
-        </article>
-      </section>
-
-      {/* SECTION 3: PUZZLES & ESTIMATION DUELS */}
-      <section aria-labelledby="section-puzzles-duels" className="flex flex-col gap-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <h2
-            id="section-puzzles-duels"
+            id="section-world-cinema"
             className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-amber-300"
           >
-            03 · Puzzles &amp; Estimation Duels
+            02 · World API Duels &amp; Cinema Arcade
           </h2>
-          <span className="text-[11px] text-slate-500">Quick-fire brain challenges</span>
+          <span className="text-[11px] text-slate-500">Live country stats + 130+ film quizzes</span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Scale Duel */}
           <article className="rounded-2xl bg-[#0E121C]/95 border border-white/[0.09] hover:border-amber-400/45 transition p-5 flex flex-col justify-between gap-4 shadow-lg">
             <header className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
-                  <Scale size={18} aria-hidden="true" />
+                <span className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
+                  <Scale size={20} aria-hidden="true" />
                 </span>
                 <div>
-                  <h3 className="font-display text-base font-bold text-white">Scale Duel</h3>
-                  <p className="text-[10px] font-mono uppercase text-amber-300">
-                    Higher or Lower
+                  <h3 className="font-display text-lg font-bold text-white">Scale Duel</h3>
+                  <p className="text-[11px] font-mono uppercase tracking-wider text-amber-300 inline-flex items-center gap-1">
+                    <Globe2 size={11} aria-hidden="true" />
+                    <span>Live Country API · 249 Nations</span>
                   </p>
                 </div>
               </div>
               {scaleBestStreak > 0 && (
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-amber-200">
-                  Best: {scaleBestStreak}
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-amber-200 inline-flex items-center gap-1">
+                  <Trophy size={11} aria-hidden="true" />
+                  <span>{scaleBestStreak}</span>
                 </span>
               )}
             </header>
 
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Same-unit fact battles across Indian cricket runs, box office hits, monument heights, and city populations.
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              Higher or Lower across 600+ live comparable country metrics pulled dynamically from World Bank &amp; World Countries APIs (Population, Land Area km², and Bordering Nations).
             </p>
 
             <footer>
               <button
                 type="button"
                 onClick={() => onLaunchMode('scale-duel')}
-                className="w-full py-2 px-3.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/45 text-xs font-bold text-amber-100 inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/45 text-xs sm:text-sm font-bold text-amber-100 inline-flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <span>Play Scale Duel</span>
-                <ArrowRight size={14} aria-hidden="true" />
-              </button>
-            </footer>
-          </article>
-
-          {/* 4x4 Word Connections */}
-          <article className="rounded-2xl bg-[#0E121C]/95 border border-white/[0.09] hover:border-emerald-400/45 transition p-5 flex flex-col justify-between gap-4 shadow-lg">
-            <header className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shrink-0">
-                  <Grid2X2 size={18} aria-hidden="true" />
-                </span>
-                <div>
-                  <h3 className="font-display text-base font-bold text-white">
-                    4x4 Connections
-                  </h3>
-                  <p className="text-[10px] font-mono uppercase text-emerald-300">
-                    16 Handcrafted Boards
-                  </p>
-                </div>
-              </div>
-              {connectionsCleared > 0 && (
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-200">
-                  {connectionsCleared} Cleared
-                </span>
-              )}
-            </header>
-
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Find 4 hidden groups of 4 connected words across Bollywood, cricket, street food, DHH, and nostalgia before losing 4 lives.
-            </p>
-
-            <footer>
-              <button
-                type="button"
-                onClick={() => onLaunchMode('connections')}
-                className="w-full py-2 px-3.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-xs font-bold text-emerald-100 inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
-              >
-                <span>Solve 4x4 Grid</span>
-                <ArrowRight size={14} aria-hidden="true" />
+                <ArrowRight size={15} aria-hidden="true" />
               </button>
             </footer>
           </article>
@@ -440,37 +337,38 @@ export function HomeHubView({
           <article className="rounded-2xl bg-[#0E121C]/95 border border-white/[0.09] hover:border-rose-400/45 transition p-5 flex flex-col justify-between gap-4 shadow-lg">
             <header className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-400/40 flex items-center justify-center text-rose-300 shrink-0">
-                  <Film size={18} aria-hidden="true" />
+                <span className="w-11 h-11 rounded-xl bg-rose-500/15 border border-rose-400/40 flex items-center justify-center text-rose-300 shrink-0">
+                  <Film size={20} aria-hidden="true" />
                 </span>
                 <div>
-                  <h3 className="font-display text-base font-bold text-white">
+                  <h3 className="font-display text-lg font-bold text-white">
                     Cinema Emoji Quiz
                   </h3>
-                  <p className="text-[10px] font-mono uppercase text-rose-300">
-                    40 Films · Progressive Hints
+                  <p className="text-[11px] font-mono uppercase tracking-wider text-rose-300">
+                    136 Movies · Bollywood, Pan-India &amp; Global
                   </p>
                 </div>
               </div>
               {emojiBestScore > 0 && (
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-400/30 text-rose-200">
-                  Best: {emojiBestScore}
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-400/30 text-rose-200 inline-flex items-center gap-1">
+                  <Trophy size={11} aria-hidden="true" />
+                  <span>{emojiBestScore}</span>
                 </span>
               )}
             </header>
 
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Decode iconic Hindi and pan-Indian films from visual emoji clues, unlocking optional Release Year and Plot hints on tough frames.
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              Decode Bollywood modern hits, 90s/70s classics, South Indian blockbusters, and Hollywood favorites from visual emoji clues with optional Release Year &amp; Plot hints.
             </p>
 
             <footer>
               <button
                 type="button"
                 onClick={() => onLaunchMode('emoji-movies')}
-                className="w-full py-2 px-3.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/45 text-xs font-bold text-rose-100 inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/45 text-xs sm:text-sm font-bold text-rose-100 inline-flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <span>Play Emoji Quiz</span>
-                <ArrowRight size={14} aria-hidden="true" />
+                <ArrowRight size={15} aria-hidden="true" />
               </button>
             </footer>
           </article>
