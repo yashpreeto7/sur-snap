@@ -68,25 +68,45 @@ export async function fetchSaveOneVotes(
   }
 }
 
+const VOTER_STORAGE_KEY = 'mehfil_saveone_voter_v1';
+
+export function getOrCreateVoterId(): string {
+  try {
+    const existing = localStorage.getItem(VOTER_STORAGE_KEY);
+    if (existing && existing.length >= 8) return existing;
+    const generated =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `v-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(VOTER_STORAGE_KEY, generated);
+    return generated;
+  } catch {
+    return `session-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
 export async function submitSaveOneVote(
   deckId: SaveOneDeckId,
   year: number,
   optionId: string,
-): Promise<{ yearCounts: Record<string, number>; totalYearVotes: number } | null> {
+): Promise<{ yearCounts: Record<string, number>; totalYearVotes: number; alreadyVoted?: boolean } | null> {
   try {
+    const voterId = getOrCreateVoterId();
     const res = await fetch('/api/save-one/vote', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deckId, year, optionId }),
+      body: JSON.stringify({ deckId, year, optionId, voterId }),
     });
     if (!res.ok) return null;
     const data = (await res.json()) as {
       yearCounts?: Record<string, number>;
       totalYearVotes?: number;
+      alreadyVoted?: boolean;
     };
     return {
       yearCounts: data.yearCounts ?? {},
       totalYearVotes: data.totalYearVotes ?? 0,
+      alreadyVoted: Boolean(data.alreadyVoted),
     };
   } catch {
     return null;

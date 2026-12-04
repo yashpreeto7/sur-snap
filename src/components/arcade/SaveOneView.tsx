@@ -10,6 +10,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  SlidersHorizontal,
   Swords,
   Trophy,
   Tv,
@@ -43,7 +44,7 @@ interface SaveOneViewProps {
   onBackHome: () => void;
 }
 
-type StageMode = 'picking' | 'summary' | 'deathmatch' | 'champion';
+type StageMode = 'setup' | 'picking' | 'summary' | 'deathmatch' | 'champion';
 
 function getDeckIcon(group: 'games' | 'movies' | 'tv' | 'music') {
   switch (group) {
@@ -61,7 +62,7 @@ function getDeckIcon(group: 'games' | 'movies' | 'tv' | 'music') {
 export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
   const [deckId, setDeckId] = useState<SaveOneDeckId>('games');
   const [span, setSpan] = useState<SaveOneSpanId>('all');
-  const [optionsPerYear, setOptionsPerYear] = useState<4 | 6 | 8>(6);
+  const [optionsPerYear, setOptionsPerYear] = useState<4 | 6 | 8>(8);
 
   const [rawBuckets, setRawBuckets] = useState<SaveOneYearBucket[]>([]);
   const [votesByYear, setVotesByYear] = useState<SaveOneVotesMap>({});
@@ -71,14 +72,13 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
 
   const [yearIdx, setYearIdx] = useState(0);
   const [picksByYear, setPicksByYear] = useState<Record<number, SaveOneItem>>({});
-  const [stage, setStage] = useState<StageMode>('picking');
-  const [justVotedYear, setJustVotedYear] = useState<number | null>(null);
+  const [stage, setStage] = useState<StageMode>('setup');
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
-  // Music deck preview player state
   const [playingTrackId, setPlayingTrackId] = useState<number | null>(null);
   const [loadingAudioId, setLoadingAudioId] = useState<number | null>(null);
   const previewAbortRef = useRef<AbortController | null>(null);
+  const autoAdvanceTimerRef = useRef<number | null>(null);
 
   // Deathmatch state
   const [dmMatches, setDmMatches] = useState<DeathmatchMatch[]>([]);
@@ -94,6 +94,13 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
     () => filterBucketsBySpan(rawBuckets, span, optionsPerYear),
     [rawBuckets, span, optionsPerYear],
   );
+
+  const clearAutoAdvance = useCallback(() => {
+    if (autoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+  }, []);
 
   const stopAudioPreview = useCallback(() => {
     previewAbortRef.current?.abort();
@@ -118,8 +125,6 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
         setTotalDeckVotes(voteRes.totalVotes);
         setYearIdx(0);
         setPicksByYear({});
-        setStage('picking');
-        setJustVotedYear(null);
         setDmMatches([]);
         setDmMatchIdx(0);
         setChampion(null);
@@ -135,11 +140,12 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
     void load();
     return () => {
       cancelled = true;
+      clearAutoAdvance();
       previewAbortRef.current?.abort();
       previewAbortRef.current = null;
       audioEngine.stop();
     };
-  }, [audioEngine, deckId]);
+  }, [audioEngine, clearAutoAdvance, deckId]);
 
   const currentBucket = buckets[yearIdx] ?? null;
   const activeOptionIds = useMemo(
@@ -156,31 +162,25 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
   }, [activeOptionIds, currentBucket, votesByYear]);
 
   const advanceYear = useCallback(() => {
+    clearAutoAdvance();
     stopAudioPreview();
-    setJustVotedYear(null);
     if (yearIdx + 1 < buckets.length) {
       setYearIdx((prev) => prev + 1);
     } else {
       setStage('summary');
     }
-  }, [buckets.length, stopAudioPreview, yearIdx]);
+  }, [buckets.length, clearAutoAdvance, stopAudioPreview, yearIdx]);
 
   const handleSelectOption = useCallback(
     async (item: SaveOneItem) => {
       if (!currentBucket || stage !== 'picking') return;
       const targetYear = currentBucket.year;
 
-      setPicksByYear((prev) => ({ ...prev, [targetYear]: item }));
-      setJustVotedYear(targetYear);
+      // Enforce strictly 1 vote per year inside this run (clicking again does nothing)
+      if (picksByYear[targetYear]) return;
 
-      // Optimistic 0% -> 1+ vote counter update immediately
-      setVotesByYear((prev) => {
-        const key = String(targetYear);
-        const yearMap = { ...(prev[key] ?? {}) };
-        yearMap[item.id] = (yearMap[item.id] ?? 0) + 1;
-        return { ...prev, [key]: yearMap };
-      });
-      setTotalDeckVotes((prev) => prev + 1);
+      clearAutoAdvance();
+      setPicksByYear((prev) => ({ ...prev, [targetYear]: item }));
 
       const serverRes = await submitSaveOneVote(deckId, targetYear, item.id);
       if (serverRes) {
@@ -188,9 +188,39 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
           ...prev,
           [String(targetYear)]: serverRes.yearCounts,
         }));
+        if (!serverRes.alreadyVoted) {
+          setTotalDeckVotes((prev) => prev + 1);
+        }
+      } else {
+        setVotesByYear((prev) => {
+          const key = String(targetYear);
+          const yearMap = { ...(prev[key] ?? {}) };
+          yearMap[item.id] = (yearMap[item.id] ?? 0) + 1;
+          return { ...prev, [key]: yearMap };
+        });
+        setTotalDeckVotes((prev) => prev + 1);
       }
+
+      autoAdvanceTimerRef.current = window.setTimeout(() => {
+        autoAdvanceTimerRef.current = null;
+        stopAudioPreview();
+        if (yearIdx + 1 < buckets.length) {
+          setYearIdx((prev) => prev + 1);
+        } else {
+          setStage('summary');
+        }
+      }, 1150);
     },
-    [currentBucket, deckId, stage],
+    [
+      buckets.length,
+      clearAutoAdvance,
+      currentBucket,
+      deckId,
+      picksByYear,
+      stage,
+      stopAudioPreview,
+      yearIdx,
+    ],
   );
 
   const handleTogglePreview = async (item: SaveOneItem) => {
@@ -234,7 +264,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
     }
   };
 
-  // Keyboard shortcuts: 1-8 pick card, Enter/Space advances when already picked
+  // Keyboard shortcuts while actively picking: 1-8 chooses, Space/Enter advances
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (stage !== 'picking' || !currentBucket) return;
@@ -246,17 +276,16 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
         return;
       }
 
+      const alreadyPicked = Boolean(picksByYear[currentBucket.year]);
       const num = Number(e.key);
-      if (num >= 1 && num <= currentBucket.items.length) {
+      if (!alreadyPicked && num >= 1 && num <= currentBucket.items.length) {
         e.preventDefault();
         const item = currentBucket.items[num - 1];
-        if (item && justVotedYear !== currentBucket.year) {
-          void handleSelectOption(item);
-        }
+        if (item) void handleSelectOption(item);
         return;
       }
 
-      if ((e.key === 'Enter' || e.code === 'Space') && justVotedYear === currentBucket.year) {
+      if ((e.key === 'Enter' || e.code === 'Space') && alreadyPicked) {
         e.preventDefault();
         advanceYear();
       }
@@ -264,7 +293,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [advanceYear, currentBucket, handleSelectOption, justVotedYear, stage]);
+  }, [advanceYear, currentBucket, handleSelectOption, picksByYear, stage]);
 
   const savedOrderedList = useMemo(
     () =>
@@ -274,7 +303,20 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
     [buckets, picksByYear],
   );
 
+  const handleStartGame = () => {
+    if (buckets.length === 0) return;
+    clearAutoAdvance();
+    stopAudioPreview();
+    setYearIdx(0);
+    setPicksByYear({});
+    setDmMatches([]);
+    setDmMatchIdx(0);
+    setChampion(null);
+    setStage('picking');
+  };
+
   const handleStartDeathmatch = () => {
+    clearAutoAdvance();
     stopAudioPreview();
     if (savedOrderedList.length === 0) return;
     if (savedOrderedList.length === 1) {
@@ -296,7 +338,9 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
       idx === dmMatchIdx ? { ...m, winnerId: chosen.id } : m,
     );
 
-    const nextPending = updated.findIndex((m, idx) => idx > dmMatchIdx && m.right !== null && !m.winnerId);
+    const nextPending = updated.findIndex(
+      (m, idx) => idx > dmMatchIdx && m.right !== null && !m.winnerId,
+    );
     if (nextPending !== -1) {
       setDmMatches(updated);
       setDmMatchIdx(nextPending);
@@ -343,7 +387,9 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
     ctx.fillStyle = '#F3ECE1';
     ctx.font = 'bold 26px serif';
     ctx.fillText(
-      champion ? `Champion: ${champion.title} (${champion.year})` : `Saved ${savedOrderedList.length} Years`,
+      champion
+        ? `Champion: ${champion.title} (${champion.year})`
+        : `Saved ${savedOrderedList.length} Years`,
       padX,
       70,
     );
@@ -380,370 +426,354 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
     link.click();
   };
 
-  const handleRestartDeck = () => {
+  const handleBackToSetup = () => {
+    clearAutoAdvance();
     stopAudioPreview();
-    setYearIdx(0);
-    setPicksByYear({});
-    setJustVotedYear(null);
-    setStage('picking');
-    setDmMatches([]);
-    setDmMatchIdx(0);
-    setChampion(null);
+    setStage('setup');
   };
 
   const currentMatch = dmMatches[dmMatchIdx] ?? null;
+  const activeGridColsClass =
+    optionsPerYear === 6
+      ? 'grid-cols-2 md:grid-cols-3'
+      : 'grid-cols-2 md:grid-cols-4';
 
   return (
-    <div className="w-full max-w-7xl mx-auto flex flex-col gap-5 py-1">
-      {/* Header + Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brass-taupe pb-4">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBackHome}
-            className="px-3 py-1.5 rounded-sm bg-mahogany hover:bg-umber border border-bronze text-xs font-mono uppercase tracking-wider text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <ArrowLeft size={14} aria-hidden="true" />
-            <span>Home</span>
-          </button>
-          <div>
-            <p className="text-[10px] font-mono uppercase tracking-[0.16em] text-ochre">
-              Save One Per Year
-            </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-normal text-cream leading-tight">
-              {activeDeck.label}
-            </h1>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="px-2.5 py-1 rounded-sm bg-mahogany border border-brass-taupe font-mono text-[11px] text-sand">
-            Total Votes: <strong className="text-ochre tabular-nums">{totalDeckVotes}</strong>
-          </span>
-          <button
-            type="button"
-            onClick={handleRestartDeck}
-            className="px-3 py-1.5 rounded-sm bg-espresso hover:bg-umber border border-bronze text-xs font-semibold text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <RotateCcw size={13} aria-hidden="true" />
-            <span>Reset Run</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Deck Switcher Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2" role="group" aria-label="Save One Decks">
-        {SAVE_ONE_DECKS.map((deck) => {
-          const Icon = getDeckIcon(deck.group);
-          const active = deck.id === deckId;
-          return (
-            <button
-              key={deck.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => {
-                if (deck.id === deckId) return;
-                stopAudioPreview();
-                setLoading(true);
-                setLoadError(null);
-                setDeckId(deck.id);
-              }}
-              className={`rounded-sm border p-2.5 text-left transition cursor-pointer flex flex-col gap-1 ${
-                active
-                  ? 'bg-umber border-terracotta text-cream'
-                  : 'bg-mahogany border-brass-taupe text-sand hover:border-bronze hover:text-cream'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-1">
-                <Icon
-                  size={14}
-                  className={active ? 'text-terracotta-warm' : 'text-ochre'}
-                  aria-hidden="true"
-                />
-                <span className="text-[9px] font-mono uppercase tracking-wider text-clay">
-                  {deck.tag}
-                </span>
-              </div>
-              <span className="text-xs font-bold leading-snug">{deck.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Span + Options per year bar */}
-      <div className="rounded-sm bg-mahogany border border-brass-taupe px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Decade filter">
-          {SAVE_ONE_SPANS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              aria-pressed={span === s.id}
-              onClick={() => {
-                setSpan(s.id);
-                setYearIdx(0);
-                setPicksByYear({});
-                setJustVotedYear(null);
-                setStage('picking');
-              }}
-              className={`px-2.5 py-1 rounded-sm border text-xs font-mono cursor-pointer transition ${
-                span === s.id
-                  ? 'bg-terracotta border-terracotta text-espresso font-bold'
-                  : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-2 text-xs font-mono">
-          <span className="text-clay">Cards / Year:</span>
-          {([4, 6, 8] as const).map((cnt) => (
-            <button
-              key={cnt}
-              type="button"
-              aria-pressed={optionsPerYear === cnt}
-              onClick={() => {
-                setOptionsPerYear(cnt);
-                setJustVotedYear(null);
-              }}
-              className={`px-2.5 py-1 rounded-sm border cursor-pointer ${
-                optionsPerYear === cnt
-                  ? 'bg-umber border-ochre text-ochre font-bold'
-                  : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
-              }`}
-            >
-              {cnt}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="rounded-sm bg-mahogany border border-brass-taupe p-12 text-center font-mono text-xs text-sand">
-          Loading {activeDeck.label} archive...
-        </div>
-      ) : loadError ? (
-        <div className="rounded-sm bg-rust/15 border border-rust/50 p-6 text-center text-sm text-cream">
-          {loadError}
-        </div>
-      ) : buckets.length === 0 ? (
-        <div className="rounded-sm bg-mahogany border border-brass-taupe p-8 text-center text-sm text-sand">
-          No entries available in this decade span yet. Pick another decade or All Years.
-        </div>
-      ) : null}
-
-      {/* PICKING STAGE */}
-      {!loading && !loadError && stage === 'picking' && currentBucket && (
+    <div className="w-full max-w-7xl mx-auto flex flex-col gap-4">
+      {/* SETUP / SELECTION SCREEN */}
+      {stage === 'setup' && (
         <div className="flex flex-col gap-5">
-          {/* Year Progress Strip */}
-          <div className="rounded-sm bg-mahogany border border-brass-taupe p-3.5 flex flex-col gap-2.5">
-            <div className="flex items-center justify-between gap-2 text-xs font-mono">
-              <span className="text-ochre uppercase tracking-wider">
-                Year {yearIdx + 1} of {buckets.length}
-              </span>
-              <span className="text-clay">
-                Saved {savedOrderedList.length} / {buckets.length}
-              </span>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brass-taupe pb-4">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onBackHome}
+                className="px-3 py-1.5 rounded-sm bg-mahogany hover:bg-umber border border-bronze text-xs font-mono uppercase tracking-wider text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <ArrowLeft size={14} aria-hidden="true" />
+                <span>Home</span>
+              </button>
+              <div>
+                <p className="text-[10px] font-mono uppercase tracking-[0.16em] text-ochre">
+                  Save One Studio
+                </p>
+                <h1 className="font-display text-2xl sm:text-3xl font-normal text-cream leading-tight">
+                  Choose Category &amp; Setup
+                </h1>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 overflow-x-auto custom-scroll pb-1">
-              {buckets.map((b, idx) => {
-                const picked = Boolean(picksByYear[b.year]);
-                const isCurr = idx === yearIdx;
-                return (
+
+            <span className="px-2.5 py-1 rounded-sm bg-mahogany border border-brass-taupe font-mono text-[11px] text-sand">
+              Deck Votes: <strong className="text-ochre tabular-nums">{totalDeckVotes}</strong>
+            </span>
+          </div>
+
+          <section aria-label="Select Save One Category" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {SAVE_ONE_DECKS.map((deck) => {
+              const Icon = getDeckIcon(deck.group);
+              const active = deck.id === deckId;
+              return (
+                <button
+                  key={deck.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    if (deck.id === deckId) return;
+                    clearAutoAdvance();
+                    stopAudioPreview();
+                    setLoading(true);
+                    setLoadError(null);
+                    setDeckId(deck.id);
+                  }}
+                  className={`rounded-sm border p-4 text-left transition cursor-pointer flex flex-col justify-between gap-2.5 ${
+                    active
+                      ? 'bg-umber border-terracotta text-cream'
+                      : 'bg-mahogany border-brass-taupe text-sand hover:border-bronze hover:text-cream'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-ochre">
+                      <Icon size={14} aria-hidden="true" />
+                      <span>{deck.tag}</span>
+                    </span>
+                    {active && (
+                      <span className="px-1.5 py-0.5 rounded-sm bg-terracotta text-espresso font-mono text-[9px] font-bold uppercase">
+                        Selected
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <div className="font-display text-lg text-cream leading-snug">{deck.label}</div>
+                    <p className="text-xs text-sand mt-1 line-clamp-2">{deck.description}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </section>
+
+          <section className="rounded-sm bg-mahogany border border-brass-taupe p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Decade filter">
+                <span className="text-[11px] font-mono uppercase text-clay mr-1">Era:</span>
+                {SAVE_ONE_SPANS.map((s) => (
                   <button
-                    key={b.year}
+                    key={s.id}
                     type="button"
-                    onClick={() => {
-                      stopAudioPreview();
-                      setJustVotedYear(null);
-                      setYearIdx(idx);
-                    }}
-                    className={`px-2 py-1 rounded-sm border font-mono text-[11px] shrink-0 cursor-pointer transition ${
-                      isCurr
-                        ? 'bg-terracotta border-terracotta text-espresso font-bold'
-                        : picked
-                          ? 'bg-umber border-sage/60 text-sage'
-                          : 'bg-espresso border-brass-taupe text-clay hover:text-cream'
+                    aria-pressed={span === s.id}
+                    onClick={() => setSpan(s.id)}
+                    className={`px-2.5 py-1 rounded-sm border text-xs font-mono cursor-pointer transition ${
+                      span === s.id
+                        ? 'bg-umber border-terracotta text-cream font-bold'
+                        : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
                     }`}
                   >
-                    {b.year}
+                    {s.label}
                   </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1.5 text-xs font-mono" role="group" aria-label="Cards per year">
+                <span className="text-clay uppercase text-[11px] mr-1">Cards:</span>
+                {([4, 6, 8] as const).map((cnt) => (
+                  <button
+                    key={cnt}
+                    type="button"
+                    aria-pressed={optionsPerYear === cnt}
+                    onClick={() => setOptionsPerYear(cnt)}
+                    className={`px-2.5 py-1 rounded-sm border cursor-pointer ${
+                      optionsPerYear === cnt
+                        ? 'bg-umber border-ochre text-ochre font-bold'
+                        : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
+                    }`}
+                  >
+                    {cnt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={loading || Boolean(loadError) || buckets.length === 0}
+              onClick={handleStartGame}
+              className="px-6 py-3 rounded-sm bg-terracotta hover:bg-terracotta-warm text-espresso text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer analog-btn disabled:opacity-50"
+            >
+              <Play size={16} fill="currentColor" aria-hidden="true" />
+              <span>
+                {loading
+                  ? `Loading ${activeDeck.label}...`
+                  : `Start ${activeDeck.label} (${buckets.length} Years)`}
+              </span>
+            </button>
+          </section>
+
+          {loadError && (
+            <div className="rounded-sm bg-rust/15 border border-rust/50 p-4 text-xs text-cream">
+              {loadError}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ZERO-SCROLL ACTIVE PICKING ARENA: ONLY 1 COMPACT HUD BAR + THE CARDS */}
+      {stage === 'picking' && currentBucket && (() => {
+        const currentPick = picksByYear[currentBucket.year];
+        const hasPicked = Boolean(currentPick);
+        const progressPct = Math.round(((yearIdx + (hasPicked ? 1 : 0)) / buckets.length) * 100);
+
+        return (
+          <div className="flex flex-col gap-3">
+            {/* Compact Single-Row Game HUD */}
+            <div className="rounded-sm bg-mahogany border border-brass-taupe px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={handleBackToSetup}
+                  className="px-2.5 py-1 rounded-sm bg-espresso hover:bg-umber border border-bronze text-[11px] font-mono uppercase text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <SlidersHorizontal size={12} aria-hidden="true" />
+                  <span>Setup</span>
+                </button>
+                <div className="flex items-baseline gap-2.5 min-w-0">
+                  <span className="font-display text-3xl sm:text-4xl text-cream tabular-nums leading-none">
+                    {currentBucket.year}
+                  </span>
+                  <span className="text-xs font-mono text-ochre truncate">
+                    {activeDeck.label} · {yearIdx + 1}/{buckets.length}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 ml-auto">
+                <div className="hidden sm:block w-28 h-1.5 bg-espresso border border-brass-taupe overflow-clip">
+                  <div
+                    className="h-full bg-terracotta transition-all duration-300"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+                {savedOrderedList.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearAutoAdvance();
+                      stopAudioPreview();
+                      setStage('summary');
+                    }}
+                    className="px-2.5 py-1 rounded-sm bg-espresso hover:bg-umber border border-bronze text-[11px] font-mono uppercase text-sand hover:text-cream cursor-pointer"
+                  >
+                    Finish ({savedOrderedList.length})
+                  </button>
+                )}
+                {hasPicked && (
+                  <button
+                    type="button"
+                    onClick={advanceYear}
+                    className="px-3.5 py-1.5 rounded-sm bg-terracotta hover:bg-terracotta-warm text-espresso text-xs font-bold inline-flex items-center gap-1 cursor-pointer analog-btn"
+                  >
+                    <span>{yearIdx + 1 < buckets.length ? 'Next' : 'Summary'}</span>
+                    <ArrowRight size={13} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Cards Grid (4, 6, or 8 cards fit inside one viewport) */}
+            <div className={`grid ${activeGridColsClass} gap-3`}>
+              {currentBucket.items.map((item, idx) => {
+                const isChosen = currentPick?.id === item.id;
+                const share = currentShareData.shares[item.id] ?? { votes: 0, percent: 0 };
+                const hasBrokenImg = Boolean(failedImages[item.id]);
+                const isPlayingThis = Boolean(item.trackId && playingTrackId === item.trackId);
+                const isLoadingAudioThis = Boolean(item.trackId && loadingAudioId === item.trackId);
+
+                return (
+                  <article
+                    key={item.id}
+                    className={`rounded-sm border bg-mahogany flex flex-col justify-between transition-colors ${
+                      isChosen
+                        ? 'border-terracotta bg-umber'
+                        : hasPicked
+                          ? 'border-brass-taupe/70 opacity-85'
+                          : 'border-brass-taupe hover:border-bronze'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      disabled={hasPicked}
+                      aria-disabled={hasPicked}
+                      onClick={() => void handleSelectOption(item)}
+                      className={`w-full text-left flex flex-col flex-1 group focus-visible:outline-2 focus-visible:outline-terracotta ${
+                        hasPicked ? 'cursor-default' : 'cursor-pointer'
+                      }`}
+                    >
+                      <div className="w-full h-[clamp(112px,22dvh,188px)] bg-espresso relative overflow-clip border-b border-brass-taupe">
+                        {item.imageUrl && !hasBrokenImg ? (
+                          <img
+                            src={item.imageUrl}
+                            alt={`${item.title} cover`}
+                            fetchPriority={idx < 2 ? 'high' : undefined}
+                            onError={() =>
+                              setFailedImages((prev) => ({ ...prev, [item.id]: true }))
+                            }
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center bg-espresso">
+                            <span className="font-display text-2xl text-ochre/80">
+                              {item.title.slice(0, 2).toUpperCase()}
+                            </span>
+                            <span className="text-[10px] font-mono uppercase text-clay mt-0.5">
+                              {currentBucket.year}
+                            </span>
+                          </div>
+                        )}
+
+                        <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-sm bg-espresso/90 border border-bronze font-mono text-[10px] font-bold text-ochre tabular-nums">
+                          {idx + 1}
+                        </span>
+
+                        {isChosen && (
+                          <span className="absolute top-1.5 right-1.5 px-2 py-0.5 rounded-sm bg-terracotta text-espresso font-mono text-[10px] font-bold inline-flex items-center gap-1">
+                            <Check size={11} aria-hidden="true" />
+                            SAVED
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="p-2.5 flex flex-col gap-0.5 flex-1 min-w-0">
+                        <h2 className="text-xs sm:text-sm font-bold text-cream leading-snug line-clamp-1">
+                          {item.title}
+                        </h2>
+                        <p className="text-[11px] text-sand truncate">{item.subtitle}</p>
+
+                        {hasPicked && (
+                          <div className="mt-auto pt-1.5 flex flex-col gap-1">
+                            <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                              <span
+                                className={
+                                  isChosen ? 'text-terracotta-warm font-bold' : 'text-sand'
+                                }
+                              >
+                                {share.percent}%
+                              </span>
+                              <span className="text-clay text-[10px]">
+                                {share.votes} vote{share.votes === 1 ? '' : 's'}
+                              </span>
+                            </div>
+                            <div className="w-full h-1.5 bg-espresso border border-brass-taupe overflow-clip">
+                              <div
+                                className={`h-full transition-all duration-300 ${
+                                  isChosen ? 'bg-terracotta' : 'bg-ochre/65'
+                                }`}
+                                style={{ width: `${share.percent}%` }}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </button>
+
+                    {item.trackId && (
+                      <footer className="px-2.5 pb-2.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleTogglePreview(item)}
+                          className={`w-full py-1 px-2 rounded-sm border font-mono text-[10px] uppercase inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                            isPlayingThis
+                              ? 'bg-terracotta border-terracotta text-espresso font-bold'
+                              : 'bg-espresso hover:bg-umber border-brass-taupe text-ochre'
+                          }`}
+                        >
+                          {isPlayingThis ? (
+                            <Pause size={11} aria-hidden="true" />
+                          ) : (
+                            <Play size={11} aria-hidden="true" />
+                          )}
+                          <span>
+                            {isLoadingAudioThis
+                              ? 'Loading...'
+                              : isPlayingThis
+                                ? 'Stop'
+                                : 'Play 15s'}
+                          </span>
+                        </button>
+                      </footer>
+                    )}
+                  </article>
                 );
               })}
             </div>
           </div>
-
-          {/* Active Year Hero */}
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <div className="font-display text-5xl sm:text-6xl font-normal text-cream tabular-nums leading-none">
-                {currentBucket.year}
-              </div>
-              <p className="text-xs sm:text-sm text-sand mt-2">
-                {justVotedYear === currentBucket.year
-                  ? `Saved "${picksByYear[currentBucket.year]?.title}". Community shares update live from real plays.`
-                  : `${activeDeck.description} Press 1-${currentBucket.items.length} or tap a card to save one.`}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {savedOrderedList.length >= 2 && (
-                <button
-                  type="button"
-                  onClick={() => setStage('summary')}
-                  className="px-3.5 py-2 rounded-sm bg-mahogany hover:bg-umber border border-bronze text-xs font-mono uppercase text-ochre cursor-pointer"
-                >
-                  Finish Early ({savedOrderedList.length})
-                </button>
-              )}
-              {justVotedYear === currentBucket.year && (
-                <button
-                  type="button"
-                  onClick={advanceYear}
-                  className="px-5 py-2.5 rounded-sm bg-terracotta hover:bg-terracotta-warm text-espresso text-sm font-bold inline-flex items-center gap-2 cursor-pointer analog-btn"
-                >
-                  <span>
-                    {yearIdx + 1 < buckets.length ? `Next Year (${buckets[yearIdx + 1]?.year})` : 'View Summary'}
-                  </span>
-                  <ArrowRight size={16} aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Poster / Cover Grid (Modern Web Guidance Card Pattern) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
-            {currentBucket.items.map((item, idx) => {
-              const chosenId = picksByYear[currentBucket.year]?.id;
-              const isChosen = chosenId === item.id;
-              const showPercentages = justVotedYear === currentBucket.year || Boolean(chosenId);
-              const share = currentShareData.shares[item.id] ?? { votes: 0, percent: 0 };
-              const hasBrokenImg = Boolean(failedImages[item.id]);
-              const isPlayingThis = Boolean(item.trackId && playingTrackId === item.trackId);
-              const isLoadingAudioThis = Boolean(item.trackId && loadingAudioId === item.trackId);
-
-              return (
-                <article
-                  key={item.id}
-                  className={`rounded-sm border bg-mahogany flex flex-col justify-between transition-colors ${
-                    isChosen
-                      ? 'border-terracotta bg-umber'
-                      : 'border-brass-taupe hover:border-bronze'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => void handleSelectOption(item)}
-                    className="w-full text-left flex flex-col flex-1 cursor-pointer group focus-visible:outline-2 focus-visible:outline-terracotta"
-                  >
-                    <div
-                      className={`w-full bg-espresso relative overflow-clip border-b border-brass-taupe ${
-                        activeDeck.aspect === 'square' ? 'aspect-square' : 'aspect-[3/4]'
-                      }`}
-                    >
-                      {item.imageUrl && !hasBrokenImg ? (
-                        <img
-                          src={item.imageUrl}
-                          alt={`${item.title} cover`}
-                          fetchPriority={idx < 2 ? 'high' : undefined}
-                          onError={() =>
-                            setFailedImages((prev) => ({ ...prev, [item.id]: true }))
-                          }
-                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-espresso">
-                          <span className="font-display text-3xl text-ochre/80">
-                            {item.title.slice(0, 2).toUpperCase()}
-                          </span>
-                          <span className="text-[10px] font-mono uppercase text-clay mt-1">
-                            {currentBucket.year}
-                          </span>
-                        </div>
-                      )}
-
-                      <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-sm bg-espresso/90 border border-bronze font-mono text-[10px] font-bold text-ochre tabular-nums">
-                        {idx + 1}
-                      </span>
-
-                      {isChosen && (
-                        <span className="absolute top-2 right-2 px-2 py-0.5 rounded-sm bg-terracotta text-espresso font-mono text-[10px] font-bold inline-flex items-center gap-1">
-                          <Check size={11} aria-hidden="true" />
-                          SAVED
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="p-3 flex flex-col gap-1 flex-1 min-w-0">
-                      <h2 className="text-sm font-bold text-cream leading-snug line-clamp-2">
-                        {item.title}
-                      </h2>
-                      <p className="text-[11px] text-sand truncate">{item.subtitle}</p>
-
-                      {showPercentages && (
-                        <div className="mt-auto pt-2 flex flex-col gap-1">
-                          <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
-                            <span className={isChosen ? 'text-terracotta-warm font-bold' : 'text-sand'}>
-                              {share.percent}%
-                            </span>
-                            <span className="text-clay text-[10px]">
-                              {share.votes} vote{share.votes === 1 ? '' : 's'}
-                            </span>
-                          </div>
-                          <div className="w-full h-1.5 bg-espresso border border-brass-taupe overflow-clip">
-                            <div
-                              className={`h-full transition-all duration-300 ${
-                                isChosen ? 'bg-terracotta' : 'bg-ochre/65'
-                              }`}
-                              style={{ width: `${share.percent}%` }}
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </button>
-
-                  {item.trackId && (
-                    <footer className="px-3 pb-3 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => void handleTogglePreview(item)}
-                        className={`w-full py-1.5 px-2.5 rounded-sm border font-mono text-[11px] uppercase inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                          isPlayingThis
-                            ? 'bg-terracotta border-terracotta text-espresso font-bold'
-                            : 'bg-espresso hover:bg-umber border-brass-taupe text-ochre'
-                        }`}
-                      >
-                        {isPlayingThis ? (
-                          <Pause size={12} aria-hidden="true" />
-                        ) : (
-                          <Play size={12} aria-hidden="true" />
-                        )}
-                        <span>
-                          {isLoadingAudioThis
-                            ? 'Loading...'
-                            : isPlayingThis
-                              ? 'Stop Preview'
-                              : 'Play 15s'}
-                        </span>
-                      </button>
-                    </footer>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* SUMMARY STAGE */}
-      {!loading && !loadError && stage === 'summary' && (
+      {stage === 'summary' && (
         <div className="flex flex-col gap-5">
           <div className="rounded-sm bg-mahogany border border-bronze p-5 flex flex-wrap items-center justify-between gap-4">
             <div>
               <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-ochre">
-                Timeline Complete
+                Timeline Complete · {activeDeck.label}
               </span>
               <h2 className="font-display text-2xl sm:text-3xl font-normal text-cream">
                 Your {savedOrderedList.length} Saved Picks
@@ -751,6 +781,13 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleBackToSetup}
+                className="px-3.5 py-2.5 rounded-sm bg-espresso hover:bg-umber border border-bronze text-xs font-mono uppercase text-sand hover:text-cream cursor-pointer"
+              >
+                Change Mode
+              </button>
               <button
                 type="button"
                 onClick={handleDownloadSummaryPng}
@@ -821,19 +858,21 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
       )}
 
       {/* DEATHMATCH KNOCKOUT STAGE */}
-      {!loading && !loadError && stage === 'deathmatch' && currentMatch && currentMatch.right && (
+      {stage === 'deathmatch' && currentMatch && currentMatch.right && (
         <div className="flex flex-col gap-5 max-w-4xl mx-auto w-full">
-          <div className="rounded-sm bg-mahogany border border-bronze p-5 text-center">
-            <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-ochre inline-flex items-center gap-1.5">
-              <Swords size={13} aria-hidden="true" />
-              <span>Deathmatch Bracket · {currentMatch.roundLabel}</span>
-            </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-normal text-cream mt-1">
-              Which One Survives?
-            </h2>
-            <p className="text-xs text-sand font-mono mt-1">
+          <div className="rounded-sm bg-mahogany border border-bronze p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-ochre inline-flex items-center gap-1.5">
+                <Swords size={13} aria-hidden="true" />
+                <span>Deathmatch · {currentMatch.roundLabel}</span>
+              </span>
+              <h2 className="font-display text-2xl font-normal text-cream mt-0.5">
+                Which One Survives?
+              </h2>
+            </div>
+            <span className="text-xs text-sand font-mono">
               Matchup {dmMatchIdx + 1} of {dmMatches.length}
-            </p>
+            </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-stretch">
@@ -849,11 +888,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
                     onClick={() => handlePickDeathmatchWinner(side)}
                     className="w-full text-left flex flex-col flex-1 cursor-pointer group"
                   >
-                    <div
-                      className={`w-full bg-espresso border-b border-brass-taupe relative overflow-clip ${
-                        activeDeck.aspect === 'square' ? 'aspect-square max-h-80' : 'aspect-[3/4] max-h-96'
-                      }`}
-                    >
+                    <div className="w-full h-[clamp(180px,36dvh,320px)] bg-espresso border-b border-brass-taupe relative overflow-clip">
                       {side.imageUrl && !hasBrokenImg ? (
                         <img
                           src={side.imageUrl}
@@ -872,7 +907,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
                     <div className="p-4 flex flex-col gap-1">
                       <h3 className="font-display text-xl text-cream">{side.title}</h3>
                       <p className="text-xs text-sand">{side.subtitle}</p>
-                      <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-mono uppercase text-terracotta-warm font-bold">
+                      <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-mono uppercase text-terracotta-warm font-bold">
                         Save Champion <ArrowRight size={13} aria-hidden="true" />
                       </span>
                     </div>
@@ -904,20 +939,18 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
       )}
 
       {/* CHAMPION STAGE */}
-      {!loading && !loadError && stage === 'champion' && champion && (
+      {stage === 'champion' && champion && (
         <div className="max-w-xl mx-auto w-full rounded-sm bg-mahogany border border-terracotta p-6 text-center flex flex-col items-center gap-4">
           <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.16em] text-ochre">
             <Trophy size={16} aria-hidden="true" />
-            <span>Ultimate Survivor</span>
+            <span>Ultimate Survivor · {activeDeck.label}</span>
           </div>
 
           {champion.imageUrl && !failedImages[champion.id] && (
             <img
               src={champion.imageUrl}
               alt={champion.title}
-              className={`w-48 rounded-sm border border-ochre object-cover ${
-                activeDeck.aspect === 'square' ? 'aspect-square' : 'aspect-[3/4]'
-              }`}
+              className="h-56 w-auto rounded-sm border border-ochre object-cover"
             />
           )}
 
@@ -949,11 +982,11 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
             </button>
             <button
               type="button"
-              onClick={handleRestartDeck}
+              onClick={handleBackToSetup}
               className="px-5 py-2.5 rounded-sm bg-terracotta hover:bg-terracotta-warm text-espresso text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer analog-btn"
             >
               <RotateCcw size={14} aria-hidden="true" />
-              <span>Play Again</span>
+              <span>New Game</span>
             </button>
           </div>
         </div>
@@ -961,4 +994,3 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
     </div>
   );
 }
-

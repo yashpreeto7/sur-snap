@@ -29,17 +29,25 @@ export interface SaveOneVoteStore {
     deckId: string,
     year: number,
     optionId: string,
+    voterId?: string,
   ) => Promise<{
     deckId: string;
     year: string;
     yearCounts: Record<string, number>;
     totalYearVotes: number;
+    alreadyVoted: boolean;
   }>;
+}
+
+interface PersistedVoteData {
+  counts?: Record<string, SaveOneVotesMap>;
+  voters?: Record<string, string[]>;
 }
 
 export function createSaveOneVoteStore(persistPath = DEFAULT_VOTES_FILE): SaveOneVoteStore {
   let loaded = false;
   let state: Record<string, SaveOneVotesMap> = {};
+  const votersByScope = new Map<string, Set<string>>();
   let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
   async function ensureLoaded(): Promise<void> {
@@ -49,7 +57,19 @@ export function createSaveOneVoteStore(persistPath = DEFAULT_VOTES_FILE): SaveOn
       const raw = await readFile(persistPath, 'utf8');
       const parsed = JSON.parse(raw) as unknown;
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        state = parsed as Record<string, SaveOneVotesMap>;
+        const obj = parsed as PersistedVoteData & Record<string, SaveOneVotesMap>;
+        if (obj.counts && typeof obj.counts === 'object') {
+          state = obj.counts;
+          if (obj.voters && typeof obj.voters === 'object') {
+            for (const [scope, list] of Object.entries(obj.voters)) {
+              if (Array.isArray(list)) {
+                votersByScope.set(scope, new Set(list));
+              }
+            }
+          }
+        } else {
+          state = obj;
+        }
       }
     } catch {
       state = {};
@@ -67,7 +87,15 @@ export function createSaveOneVoteStore(persistPath = DEFAULT_VOTES_FILE): SaveOn
   async function persistNow(): Promise<void> {
     try {
       await mkdir(path.dirname(persistPath), { recursive: true });
-      await writeFile(persistPath, JSON.stringify(state), 'utf8');
+      const votersObj: Record<string, string[]> = {};
+      for (const [scope, set] of votersByScope.entries()) {
+        votersObj[scope] = [...set];
+      }
+      await writeFile(
+        persistPath,
+        JSON.stringify({ counts: state, voters: votersObj }),
+        'utf8',
+      );
     } catch (err) {
       console.error('Failed to flush Save One votes:', err);
     }
@@ -86,25 +114,43 @@ export function createSaveOneVoteStore(persistPath = DEFAULT_VOTES_FILE): SaveOn
       return { deckId, countsByYear, totalVotes };
     },
 
-    async recordVote(deckId: string, year: number, optionId: string) {
+    async recordVote(deckId: string, year: number, optionId: string, voterId?: string) {
       await ensureLoaded();
       const yearKey = String(year);
       if (!state[deckId]) state[deckId] = {};
       if (!state[deckId][yearKey]) state[deckId][yearKey] = {};
-      const nextCount = (state[deckId][yearKey][optionId] ?? 0) + 1;
-      state[deckId][yearKey][optionId] = nextCount;
+
+      const cleanVoter = typeof voterId === 'string' ? voterId.trim() : '';
+      const scopeKey = `${deckId}:${yearKey}`;
+      let alreadyVoted = false;
+
+      if (cleanVoter) {
+        const voters = votersByScope.get(scopeKey) ?? new Set<string>();
+        if (voters.has(cleanVoter)) {
+          alreadyVoted = true;
+        } else {
+          voters.add(cleanVoter);
+          votersByScope.set(scopeKey, voters);
+        }
+      }
+
+      if (!alreadyVoted) {
+        const nextCount = (state[deckId][yearKey][optionId] ?? 0) + 1;
+        state[deckId][yearKey][optionId] = nextCount;
+        scheduleFlush();
+      }
 
       let totalYearVotes = 0;
       for (const count of Object.values(state[deckId][yearKey])) {
         totalYearVotes += count;
       }
 
-      scheduleFlush();
       return {
         deckId,
         year: yearKey,
         yearCounts: { ...state[deckId][yearKey] },
         totalYearVotes,
+        alreadyVoted,
       };
     },
   };
@@ -141,6 +187,7 @@ export async function handleSaveOneVotesRequest(
       const deckId = typeof body.deckId === 'string' ? body.deckId.trim() : '';
       const year = typeof body.year === 'number' ? Math.floor(body.year) : Number(body.year);
       const optionId = typeof body.optionId === 'string' ? body.optionId.trim() : '';
+      const voterId = typeof body.voterId === 'string' ? body.voterId.trim().slice(0, 64) : undefined;
 
       if (!VALID_DECK_IDS.has(deckId)) {
         sendJson(res, 400, { error: 'Invalid deckId.' });
@@ -155,7 +202,7 @@ export async function handleSaveOneVotesRequest(
         return;
       }
 
-      const result = await store.recordVote(deckId, year, optionId);
+      const result = await store.recordVote(deckId, year, optionId, voterId);
       sendJson(res, 200, result);
     } catch (err) {
       sendJson(res, 400, {

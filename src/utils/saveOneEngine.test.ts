@@ -80,20 +80,30 @@ test('buildMusicYearBuckets deduplicates artists per year and requires >=4 items
   assert.equal(buckets[0]?.items.length, 4);
 });
 
-test('SaveOneVoteStore starts empty (0%) and accumulates real votes accurately', async () => {
+test('SaveOneVoteStore starts empty (0%), deduplicates by voterId, and accumulates distinct voters', async () => {
   const tempFile = path.join(os.tmpdir(), `mehfil-votes-${Date.now()}.json`);
   const store = createSaveOneVoteStore(tempFile);
 
   const initial = await store.getDeckVotes('games');
   assert.equal(initial.totalVotes, 0);
 
-  await store.recordVote('games', 2004, 'vg-2004-hl2');
-  await store.recordVote('games', 2004, 'vg-2004-hl2');
-  const third = await store.recordVote('games', 2004, 'vg-2004-gta');
+  const v1First = await store.recordVote('games', 2004, 'vg-2004-hl2', 'voter-aaa');
+  assert.equal(v1First.alreadyVoted, false);
 
-  assert.equal(third.totalYearVotes, 3);
-  assert.equal(third.yearCounts['vg-2004-hl2'], 2);
-  assert.equal(third.yearCounts['vg-2004-gta'], 1);
+  // Same user clicking the same movie/year multiple times is ignored
+  const v1Dup = await store.recordVote('games', 2004, 'vg-2004-hl2', 'voter-aaa');
+  assert.equal(v1Dup.alreadyVoted, true);
+  assert.equal(v1Dup.totalYearVotes, 1);
+
+  const v2 = await store.recordVote('games', 2004, 'vg-2004-hl2', 'voter-bbb');
+  assert.equal(v2.alreadyVoted, false);
+
+  const v3 = await store.recordVote('games', 2004, 'vg-2004-gta', 'voter-ccc');
+  assert.equal(v3.alreadyVoted, false);
+
+  assert.equal(v3.totalYearVotes, 3);
+  assert.equal(v3.yearCounts['vg-2004-hl2'], 2);
+  assert.equal(v3.yearCounts['vg-2004-gta'], 1);
 
   await rm(tempFile, { force: true });
 });
