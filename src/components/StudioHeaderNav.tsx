@@ -6,7 +6,6 @@ export type NavGroupId = 'home' | 'music' | 'live' | 'arcade';
 
 interface StudioHeaderNavProps {
   appMode: AppMode;
-  activeHomeGroup?: NavGroupId;
   streak: number;
   points: number;
   activePackName?: string;
@@ -26,18 +25,17 @@ const TOP_GROUPS: Array<{ id: NavGroupId; label: string }> = [
   { id: 'arcade', label: 'Arcade' },
 ];
 
-function resolveActiveGroup(appMode: AppMode, activeHomeGroup?: NavGroupId): NavGroupId {
+function resolveActiveGroup(appMode: AppMode): NavGroupId {
   if (appMode === 'solo' || appMode === 'timeline' || appMode === 'artist-snap') return 'music';
   if (appMode === 'multiplayer') return 'live';
   if (appMode === 'scale-duel' || appMode === 'emoji-movies' || appMode === 'save-one') {
     return 'arcade';
   }
-  return activeHomeGroup ?? 'home';
+  return 'home';
 }
 
 export function StudioHeaderNav({
   appMode,
-  activeHomeGroup,
   streak,
   points,
   activePackName,
@@ -49,7 +47,7 @@ export function StudioHeaderNav({
   onOpenHelp,
   onOpenMobileRail,
 }: StudioHeaderNavProps) {
-  const currentGroup = resolveActiveGroup(appMode, activeHomeGroup);
+  const currentGroup = resolveActiveGroup(appMode);
 
   return (
     <header className="w-full border-b border-brass-taupe bg-mahogany sticky top-0 z-30 shrink-0">

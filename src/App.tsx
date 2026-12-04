@@ -1003,8 +1003,11 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [appMode, handleSkip, handleTogglePlay, helpOpen, importOpen, manageTargetPack]);
 
-  const [activeHomeGroup, setActiveHomeGroup] = useState<NavGroupId>('home');
   const [mpCreatePackIds, setMpCreatePackIds] = useState<string[]>(['all-india']);
+
+  const isMusicMode = (m: AppMode) => m === 'solo' || m === 'timeline' || m === 'artist-snap';
+  const isArcadeMode = (m: AppMode) =>
+    m === 'save-one' || m === 'scale-duel' || m === 'emoji-movies';
 
   const switchAppMode = (nextMode: AppMode, presetPackIds?: string[]) => {
     setMobileSidebarOpen(false);
@@ -1015,31 +1018,33 @@ export function App() {
       arcadeEngine.stop();
       setAppMode(nextMode);
     }
-    if (nextMode === 'home') {
-      setActiveHomeGroup('home');
-    }
     if (nextMode === 'solo' && presetPackIds && presetPackIds.length > 0) {
       void applyPackSelection(presetPackIds);
     }
   };
 
   const handleNavigateGroup = (group: NavGroupId) => {
+    if (group === 'home') {
+      switchAppMode('home');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (group === 'live') {
       switchAppMode('multiplayer');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    setActiveHomeGroup(group);
-    switchAppMode('home');
-    const targetId =
-      group === 'music' ? 'music-section' : group === 'arcade' ? 'arcade-section' : null;
-    window.setTimeout(() => {
-      if (targetId) {
-        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (group === 'music') {
+      if (!isMusicMode(appMode)) {
+        switchAppMode('solo');
       }
-    }, 60);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (!isArcadeMode(appMode)) {
+      switchAppMode('save-one');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const arcadeScores = useMemo(() => {
@@ -1159,7 +1164,6 @@ export function App() {
       {/* Persistent Top Studio Header & Navigation */}
       <StudioHeaderNav
         appMode={appMode}
-        activeHomeGroup={activeHomeGroup}
         streak={stats.streak}
         points={stats.points}
         activePackName={activePackName}
@@ -1507,6 +1511,49 @@ export function App() {
 
         {/* RIGHT MAIN WORKSPACE STAGE */}
         <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          {(isMusicMode(appMode) || isArcadeMode(appMode)) && (
+            <div
+              role="navigation"
+              aria-label={isMusicMode(appMode) ? 'Music Studio games' : 'Arcade games'}
+              className="mb-5 flex flex-wrap items-center justify-between gap-2 border border-brass-taupe bg-mahogany px-3 py-2"
+            >
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ochre px-1">
+                {isMusicMode(appMode) ? 'Music Workspace' : 'Arcade Workspace'}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(isMusicMode(appMode)
+                  ? ([
+                      { id: 'solo', label: '0.1s Song Snap' },
+                      { id: 'timeline', label: 'Song Timeline' },
+                      { id: 'artist-snap', label: 'Artist Blitz' },
+                    ] as const)
+                  : ([
+                      { id: 'save-one', label: 'Save One' },
+                      { id: 'scale-duel', label: 'Scale Duel' },
+                      { id: 'emoji-movies', label: 'Cinema Emoji Quiz' },
+                    ] as const)
+                ).map((tab) => {
+                  const active = appMode === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => switchAppMode(tab.id)}
+                      className={`px-3 py-1.5 rounded-sm border text-xs font-semibold transition cursor-pointer ${
+                        active
+                          ? 'bg-terracotta border-terracotta text-espresso font-bold'
+                          : 'bg-espresso border-brass-taupe text-sand hover:border-bronze hover:text-cream'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {appMode === 'home' ? (
             <Suspense
               fallback={
