@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
   ExternalLink,
@@ -14,7 +15,7 @@ import { HelpDialog } from './components/HelpDialog';
 import { ImportPlaylistDialog } from './components/ImportPlaylistDialog';
 import { ManagePackDialog } from './components/ManagePackDialog';
 import { StudioFooter } from './components/StudioFooter';
-import { StudioHeaderNav } from './components/StudioHeaderNav';
+import { StudioHeaderNav, type NavGroupId } from './components/StudioHeaderNav';
 import { MultiplayerLobby } from './components/multiplayer/MultiplayerLobby';
 import { MultiplayerRoomView } from './components/multiplayer/MultiplayerRoomView';
 
@@ -962,6 +963,8 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [appMode, handleSkip, handleTogglePlay, helpOpen, importOpen, manageTargetPack]);
 
+  const [activeHomeGroup, setActiveHomeGroup] = useState<NavGroupId>('home');
+
   const switchAppMode = (nextMode: AppMode, presetPackIds?: string[]) => {
     setMobileSidebarOpen(false);
     if (nextMode !== appMode) {
@@ -971,9 +974,31 @@ export function App() {
       arcadeEngine.stop();
       setAppMode(nextMode);
     }
+    if (nextMode === 'home') {
+      setActiveHomeGroup('home');
+    }
     if (nextMode === 'solo' && presetPackIds && presetPackIds.length > 0) {
       void applyPackSelection(presetPackIds);
     }
+  };
+
+  const handleNavigateGroup = (group: NavGroupId) => {
+    if (group === 'live') {
+      switchAppMode('multiplayer');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    setActiveHomeGroup(group);
+    switchAppMode('home');
+    const targetId =
+      group === 'music' ? 'music-section' : group === 'arcade' ? 'arcade-section' : null;
+    window.setTimeout(() => {
+      if (targetId) {
+        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }, 60);
   };
 
   const arcadeScores = useMemo(() => {
@@ -1093,6 +1118,7 @@ export function App() {
       {/* Persistent Top Studio Header & Navigation */}
       <StudioHeaderNav
         appMode={appMode}
+        activeHomeGroup={activeHomeGroup}
         streak={stats.streak}
         points={stats.points}
         activePackName={activePackName}
@@ -1100,7 +1126,7 @@ export function App() {
         muted={audioPrefs.muted}
         onChangeVolume={handleChangeVolume}
         onToggleMute={handleToggleMute}
-        onSwitchMode={(next) => switchAppMode(next)}
+        onNavigateGroup={handleNavigateGroup}
         onOpenHelp={() => setHelpOpen(true)}
         onOpenMobileRail={appMode === 'solo' ? () => setMobileSidebarOpen(true) : undefined}
       />
@@ -1548,6 +1574,12 @@ export function App() {
                 onSubmitTimelineSlot={(roundIdx, slotIndex) =>
                   getMpClient().submitTimelineSlot(roundIdx, slotIndex)
                 }
+                onSubmitScaleChoice={(roundIdx, side) =>
+                  getMpClient().submitScaleChoice(roundIdx, side)
+                }
+                onSubmitEmojiGuess={(roundIdx, guess) =>
+                  getMpClient().submitEmojiGuess(roundIdx, guess)
+                }
                 onSwitchTeam={(team) => getMpClient().switchTeam(team)}
                 onSkipStep={(roundIdx) => getMpClient().skipStep(roundIdx)}
                 onHostForceSkip={(roundIdx) => getMpClient().hostForceSkip(roundIdx)}
@@ -1567,17 +1599,28 @@ export function App() {
                 onClearError={() => setMpError(null)}
                 onCreateRoom={handleMpCreateRoom}
                 onJoinRoom={handleMpJoinRoom}
+                onBackHome={() => switchAppMode('home')}
               />
             )
           ) : (
             <div className="border border-brass-taupe bg-mahogany p-5 sm:p-8 flex flex-col gap-5">
               {/* Solo Strip Status */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-brass-taupe font-mono text-[11px] uppercase tracking-[0.11em]">
-                <div className="flex items-center gap-2 text-ochre">
-                  <span className="w-2 h-2 bg-terracotta inline-block" />
-                  <span>
-                    {activePackName.toUpperCase()} ({activeCount} TRACKS)
-                  </span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => switchAppMode('home')}
+                    className="px-2.5 py-1 rounded-sm bg-espresso hover:bg-umber border border-bronze text-[11px] font-mono uppercase text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <ArrowLeft size={13} aria-hidden="true" />
+                    <span>Home</span>
+                  </button>
+                  <div className="flex items-center gap-2 text-ochre">
+                    <span className="w-2 h-2 bg-terracotta inline-block" />
+                    <span>
+                      {activePackName.toUpperCase()} ({activeCount} TRACKS)
+                    </span>
+                  </div>
                 </div>
                 <div className="text-sand tabular-nums">
                   REEL #{String(roundNumber).padStart(3, '0')}

@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
 import { HelpCircle, Menu } from 'lucide-react';
 import type { AppMode } from '../types/game';
 import { VolumeControl } from './VolumeControl';
 
+export type NavGroupId = 'home' | 'music' | 'live' | 'arcade';
+
 interface StudioHeaderNavProps {
   appMode: AppMode;
+  activeHomeGroup?: NavGroupId;
   streak: number;
   points: number;
   activePackName?: string;
@@ -12,24 +14,30 @@ interface StudioHeaderNavProps {
   muted: boolean;
   onChangeVolume: (pct: number) => void;
   onToggleMute: () => void;
-  onSwitchMode: (mode: AppMode) => void;
+  onNavigateGroup: (group: NavGroupId) => void;
   onOpenHelp: () => void;
   onOpenMobileRail?: () => void;
 }
 
-const NAV_ITEMS: Array<{ id: AppMode; label: string }> = [
+const TOP_GROUPS: Array<{ id: NavGroupId; label: string }> = [
   { id: 'home', label: 'Home' },
-  { id: 'solo', label: '0.1s Snap' },
-  { id: 'multiplayer', label: 'Live Rooms' },
-  { id: 'timeline', label: 'Timeline' },
-  { id: 'artist-snap', label: 'Artist Blitz' },
-  { id: 'scale-duel', label: 'Scale Duel' },
-  { id: 'emoji-movies', label: 'Emoji Quiz' },
-  { id: 'save-one', label: 'Save One' },
+  { id: 'music', label: 'Music' },
+  { id: 'live', label: 'Live Rooms' },
+  { id: 'arcade', label: 'Arcade' },
 ];
+
+function resolveActiveGroup(appMode: AppMode, activeHomeGroup?: NavGroupId): NavGroupId {
+  if (appMode === 'solo' || appMode === 'timeline' || appMode === 'artist-snap') return 'music';
+  if (appMode === 'multiplayer') return 'live';
+  if (appMode === 'scale-duel' || appMode === 'emoji-movies' || appMode === 'save-one') {
+    return 'arcade';
+  }
+  return activeHomeGroup ?? 'home';
+}
 
 export function StudioHeaderNav({
   appMode,
+  activeHomeGroup,
   streak,
   points,
   activePackName,
@@ -37,103 +45,18 @@ export function StudioHeaderNav({
   muted,
   onChangeVolume,
   onToggleMute,
-  onSwitchMode,
+  onNavigateGroup,
   onOpenHelp,
   onOpenMobileRail,
 }: StudioHeaderNavProps) {
-  const headerRef = useRef<HTMLElement>(null);
-  const innerRef = useRef<HTMLDivElement>(null);
-  const menuRef = useRef<HTMLUListElement>(null);
-
-  const [isWide, setIsWide] = useState(true);
-
-  useEffect(() => {
-    const headerEl = headerRef.current;
-    const innerEl = innerRef.current;
-    const menuEl = menuRef.current;
-    if (!headerEl || !innerEl || !menuEl) return;
-
-    const supportsPopover = Object.hasOwn(HTMLElement.prototype, 'popover');
-    let lastNarrowWidth = 0;
-
-    const measure = () => {
-      const containerWidth = innerEl.clientWidth;
-      if (!headerEl.classList.contains('is-wide') && containerWidth <= lastNarrowWidth + 4 && lastNarrowWidth > 0) {
-        return;
-      }
-
-      headerEl.classList.add('is-measuring');
-      const prevPopover = menuEl.getAttribute('popover');
-
-      menuEl.removeAttribute('popover');
-      headerEl.classList.add('is-wide');
-      const fits = innerEl.scrollWidth <= innerEl.clientWidth + 2;
-
-      if (!fits) {
-        lastNarrowWidth = containerWidth;
-        headerEl.classList.remove('is-wide');
-        if (supportsPopover) {
-          menuEl.setAttribute('popover', 'auto');
-        }
-      } else {
-        lastNarrowWidth = 0;
-        if (supportsPopover && menuEl.hasAttribute('popover')) {
-          try {
-            if (menuEl.matches(':popover-open')) menuEl.hidePopover();
-          } catch {
-            // Ignore
-          }
-          menuEl.removeAttribute('popover');
-        }
-      }
-
-      if (prevPopover && !fits && supportsPopover) {
-        menuEl.setAttribute('popover', prevPopover);
-      }
-
-      setIsWide(fits);
-      window.requestAnimationFrame(() => {
-        headerEl.classList.remove('is-measuring');
-      });
-    };
-
-    const observer = new ResizeObserver(measure);
-    observer.observe(innerEl);
-    observer.observe(menuEl);
-    const rafId = window.requestAnimationFrame(measure);
-
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      observer.disconnect();
-    };
-  }, []);
-
-  const handleNavClick = (mode: AppMode) => {
-    const menuEl = menuRef.current;
-    if (menuEl && menuEl.hasAttribute('popover')) {
-      try {
-        menuEl.hidePopover();
-      } catch {
-        // Ignore if already hidden
-      }
-    }
-    onSwitchMode(mode);
-  };
+  const currentGroup = resolveActiveGroup(appMode, activeHomeGroup);
 
   return (
-    <header
-      ref={headerRef}
-      className={`site-header w-full border-b border-brass-taupe bg-mahogany sticky top-0 z-30 shrink-0 ${
-        isWide ? 'is-wide' : ''
-      }`}
-    >
+    <header className="w-full border-b border-brass-taupe bg-mahogany sticky top-0 z-30 shrink-0">
       <div className="max-w-7xl mx-auto px-3 sm:px-6">
-        <div
-          ref={innerRef}
-          className="header-inner min-h-[64px] py-2 flex items-center justify-between gap-3 sm:gap-5"
-        >
+        <div className="min-h-[62px] py-2 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
           {/* Left: Mobile Solo Rail Trigger + MEHFIL Wordmark */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 shrink-0">
             {appMode === 'solo' && onOpenMobileRail && (
               <button
                 type="button"
@@ -149,46 +72,37 @@ export function StudioHeaderNav({
 
             <button
               type="button"
-              onClick={() => handleNavClick('home')}
-              className="flex items-center gap-2.5 text-left group cursor-pointer"
+              onClick={() => onNavigateGroup('home')}
+              className="flex items-center gap-2 text-left group cursor-pointer"
             >
               <span className="w-2.5 h-6 bg-terracotta inline-block shrink-0" />
               <div className="flex items-baseline gap-2">
                 <span className="font-display font-bold text-xl sm:text-2xl tracking-[0.02em] text-cream group-hover:text-terracotta-warm transition-colors">
                   Mehfil
                 </span>
-                <span className="hidden sm:inline-block font-mono text-[10px] tracking-[0.14em] uppercase text-ochre border border-bronze bg-espresso px-2 py-0.5">
+                <span className="hidden md:inline-block font-mono text-[10px] tracking-[0.14em] uppercase text-ochre border border-bronze bg-espresso px-2 py-0.5">
                   STUDIO
                 </span>
               </div>
             </button>
           </div>
 
-          {/* Center: Single Semantic Primary Navigation */}
-          <nav aria-label="Primary" className="site-nav flex items-center">
-            <button
-              className="menu-button analog-btn px-3 py-1.5 border border-bronze hover:border-terracotta bg-espresso font-mono text-xs uppercase tracking-[0.08em] text-cream inline-flex items-center gap-1.5 cursor-pointer"
-              type="button"
-              popoverTarget="mehfil-site-menu"
-              popoverTargetAction="toggle"
-              aria-controls="mehfil-site-menu"
-            >
-              <Menu size={14} aria-hidden="true" />
-              <span>Games</span>
-            </button>
-
-            <ul id="mehfil-site-menu" ref={menuRef} className="site-menu">
-              {NAV_ITEMS.map((item) => {
-                const isActive = appMode === item.id;
+          {/* Center: Clean PlayDaily Hub-First Inline Nav (No Hamburger Dropdown) */}
+          <nav aria-label="Primary" className="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-center sm:justify-start border-t sm:border-t-0 border-brass-taupe/70 pt-2 sm:pt-0">
+            <ul className="flex items-center gap-1.5 sm:gap-2">
+              {TOP_GROUPS.map((item) => {
+                const isActive = currentGroup === item.id;
                 return (
                   <li key={item.id}>
                     <button
                       type="button"
                       aria-current={isActive ? 'page' : undefined}
-                      onClick={() => handleNavClick(item.id)}
-                      className={`analog-btn w-full text-left px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.07em] border transition cursor-pointer ${
+                      onClick={() => onNavigateGroup(item.id)}
+                      className={`analog-btn px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.08em] border transition cursor-pointer whitespace-nowrap ${
                         isActive
-                          ? 'border-terracotta bg-umber text-cream font-semibold'
+                          ? item.id === 'live'
+                            ? 'border-ochre bg-umber text-ochre font-semibold'
+                            : 'border-terracotta bg-umber text-cream font-semibold'
                           : 'border-transparent text-sand hover:text-cream hover:border-brass-taupe'
                       }`}
                     >
@@ -201,7 +115,7 @@ export function StudioHeaderNav({
           </nav>
 
           {/* Right: Session Streak + Volume + Help */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="order-2 sm:order-3 flex items-center gap-2 shrink-0">
             <div
               className="hidden sm:flex items-center gap-2 px-2.5 py-1.5 border border-brass-taupe bg-espresso font-mono text-[11px] uppercase tracking-[0.08em] text-ochre tabular-nums"
               aria-label="Session streak and score"

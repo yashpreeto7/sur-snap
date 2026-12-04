@@ -111,6 +111,16 @@ export function createMultiplayerRuntime(): MultiplayerRuntime {
             roomManager.submitTimelineSlot(playerId, msg.roundIndex, msg.slotIndex);
           }
           break;
+        case 'submit_scale_choice':
+          if (msg.side === 'left' || msg.side === 'right') {
+            roomManager.submitScaleChoice(playerId, msg.roundIndex, msg.side);
+          }
+          break;
+        case 'submit_emoji_guess':
+          if (typeof msg.guess === 'string') {
+            roomManager.submitEmojiGuess(playerId, msg.roundIndex, msg.guess);
+          }
+          break;
         case 'switch_team':
           roomManager.switchTeam(playerId, msg.team);
           break;

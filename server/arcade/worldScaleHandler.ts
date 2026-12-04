@@ -184,6 +184,11 @@ async function loadLiveWorldScaleData(): Promise<{
   return inflightFetch;
 }
 
+export async function getWorldScaleItems(): Promise<ScaleDuelItem[]> {
+  const data = await loadLiveWorldScaleData();
+  return data.items;
+}
+
 export async function handleWorldScaleRequest(
   req: IncomingMessage,
   res: ServerResponse,

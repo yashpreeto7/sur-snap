@@ -169,7 +169,37 @@ test('isVerifiedMediaThemeMatch accepts authentic OST matches and rejects karaok
     true,
   );
 
-  // Reject karaoke / 8-bit cover spam and old mismatched releases
+  // Reject karaoke / 8-bit cover spam, film-score bleeds, and old mismatched releases
+  assert.equal(
+    isVerifiedMediaThemeMatch('Adventure', 1980, 'games', {
+      trackId: 105,
+      trackName: 'The Adventure Begins',
+      artistName: 'Howard Shore',
+      collectionName: 'The Hobbit: An Unexpected Journey (Original Motion Picture Soundtrack)',
+      releaseDate: '2012-12-11',
+    }),
+    false,
+  );
+  assert.equal(
+    isVerifiedMediaThemeMatch('Rogue', 1980, 'games', {
+      trackId: 106,
+      trackName: 'Hope',
+      artistName: 'Michael Giacchino',
+      collectionName: 'Rogue One: A Star Wars Story (Original Motion Picture Soundtrack)',
+      releaseDate: '2016-12-16',
+    }),
+    false,
+  );
+  assert.equal(
+    isVerifiedMediaThemeMatch('Portal', 2007, 'games', {
+      trackId: 107,
+      trackName: 'Portal / The Hall of Everything',
+      artistName: 'Trent Reznor & Atticus Ross',
+      collectionName: 'The Social Network (Original Score)',
+      releaseDate: '2010-09-28',
+    }),
+    false,
+  );
   assert.equal(
     isVerifiedMediaThemeMatch('Halo 3', 2007, 'games', {
       trackId: 103,

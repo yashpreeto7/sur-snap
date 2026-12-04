@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   CalendarClock,
   Crown,
+  Film,
   Flame,
   Globe,
   Headphones,
@@ -10,6 +12,7 @@ import {
   PlusCircle,
   Radio,
   RefreshCw,
+  Scale,
   Sparkles,
   Users,
   Zap,
@@ -41,6 +44,7 @@ interface MultiplayerLobbyProps {
     customTracks?: RoomTrackInput[],
   ) => void;
   onJoinRoom: (code: string, nickname: string) => void;
+  onBackHome: () => void;
 }
 
 const MODE_OPTIONS: Array<{
@@ -79,9 +83,34 @@ const MODE_OPTIONS: Array<{
     summary: 'Place mystery songs in chronological release order against your shared Anchor year.',
     icon: CalendarClock,
   },
+  {
+    id: 'scale-duel',
+    label: 'Scale Duel Live',
+    summary: 'Compare 249 world nations by Population, Area & Borders live. Fastest right pick scores up to 250 pts.',
+    icon: Scale,
+  },
+  {
+    id: 'emoji-movies',
+    label: 'Cinema Emoji Live',
+    summary: 'Decode Bollywood & Global movie emoji clues! Solve before the hint unlocks for up to 375 pts.',
+    icon: Film,
+  },
 ];
 
 const ROUND_OPTIONS = [5, 10, 15] as const;
+
+const SCALE_DECK_OPTIONS: ReadonlyArray<{ id: 'all' | 'population' | 'area' | 'borders'; label: string }> = [
+  { id: 'all', label: 'All Stats (249)' },
+  { id: 'population', label: 'Population' },
+  { id: 'area', label: 'Land Area' },
+  { id: 'borders', label: 'Borders' },
+];
+
+const EMOJI_DECK_OPTIONS: ReadonlyArray<{ id: 'all' | 'bollywood' | 'global'; label: string }> = [
+  { id: 'all', label: 'All Films (136)' },
+  { id: 'bollywood', label: 'Bollywood' },
+  { id: 'global', label: 'Global Cinema' },
+];
 
 export function MultiplayerLobby({
   customPlaylists,
@@ -92,6 +121,7 @@ export function MultiplayerLobby({
   onClearError,
   onCreateRoom,
   onJoinRoom,
+  onBackHome,
 }: MultiplayerLobbyProps) {
   const nicknameId = useId();
   const nicknameHelpId = useId();
@@ -110,6 +140,8 @@ export function MultiplayerLobby({
   const [joinCodeError, setJoinCodeError] = useState<string | null>(null);
   const [mode, setMode] = useState<RoomMode>('classic-sync');
   const [packIds, setPackIds] = useState<string[]>(['all-india']);
+  const [scaleDeck, setScaleDeck] = useState<'all' | 'population' | 'area' | 'borders'>('all');
+  const [emojiEraDeck, setEmojiEraDeck] = useState<'all' | 'bollywood' | 'global'>('all');
   const [roundCount, setRoundCount] = useState<number>(10);
   const [stepTimerSec, setStepTimerSec] = useState<number>(60);
   const [buzzTimeSec, setBuzzTimeSec] = useState<number>(40);
@@ -230,6 +262,42 @@ export function MultiplayerLobby({
       return;
     }
 
+    if (mode === 'scale-duel') {
+      const deckLabel =
+        SCALE_DECK_OPTIONS.find((d) => d.id === scaleDeck)?.label ?? 'All Stats (249)';
+      onCreateRoom(nickname.trim(), {
+        mode,
+        packId: scaleDeck,
+        packIds: [scaleDeck],
+        packName: deckLabel,
+        roundCount,
+        stepTimerSec,
+        buzzTimeSec,
+        isPublic,
+        teamMode,
+        snippetOrigin,
+      });
+      return;
+    }
+
+    if (mode === 'emoji-movies') {
+      const deckLabel =
+        EMOJI_DECK_OPTIONS.find((d) => d.id === emojiEraDeck)?.label ?? 'All Films (136)';
+      onCreateRoom(nickname.trim(), {
+        mode,
+        packId: emojiEraDeck,
+        packIds: [emojiEraDeck],
+        packName: deckLabel,
+        roundCount,
+        stepTimerSec,
+        buzzTimeSec,
+        isPublic,
+        teamMode,
+        snippetOrigin,
+      });
+      return;
+    }
+
     const packName = formatPackSelectionName(packIds, CATEGORIES, customPlaylists);
     const customTracks = collectRoomCustomTracks(packIds, customPlaylists);
     const primaryPackId = packIds.length === 1 ? packIds[0] : 'mix';
@@ -276,7 +344,17 @@ export function MultiplayerLobby({
     const preview = inviteResult?.preview;
 
     return (
-      <div className="w-full max-w-[540px] mx-auto py-4 flex flex-col gap-5">
+      <div className="w-full max-w-[540px] mx-auto py-4 flex flex-col gap-4">
+        <div>
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="px-3 py-1.5 rounded-sm bg-mahogany hover:bg-umber border border-bronze text-xs font-mono uppercase tracking-wider text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <ArrowLeft size={14} aria-hidden="true" />
+            <span>Home</span>
+          </button>
+        </div>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -433,9 +511,19 @@ export function MultiplayerLobby({
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-ochre mb-1">
-            <Users size={14} aria-hidden="true" />
-            <span>Live Multiplayer Rooms</span>
+          <div className="flex items-center gap-3 mb-2">
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="px-3 py-1.5 rounded-sm bg-mahogany hover:bg-umber border border-bronze text-xs font-mono uppercase tracking-wider text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Home</span>
+            </button>
+            <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-ochre">
+              <Users size={14} aria-hidden="true" />
+              <span>Live Multiplayer Rooms</span>
+            </div>
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-normal tracking-tight text-cream">
             Play Mehfil Live with Friends
@@ -577,15 +665,77 @@ export function MultiplayerLobby({
             </div>
           </fieldset>
 
-          {/* Song Pack Select */}
+          {/* Song Pack or Arcade Deck Select */}
           <div className="grid grid-cols-1 sm:grid-cols-[1.4fr_1fr] gap-4 items-start">
-            <PackMultiPicker
-              categories={CATEGORIES}
-              packCounts={BUILTIN_PACK_COUNTS}
-              customPlaylists={customPlaylists}
-              selectedPackIds={packIds}
-              onChange={(nextIds) => setPackIds(nextIds)}
-            />
+            {mode === 'scale-duel' ? (
+              <fieldset className="flex flex-col gap-1.5">
+                <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
+                  World Stat Deck
+                </legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {SCALE_DECK_OPTIONS.map((opt) => {
+                    const checked = scaleDeck === opt.id;
+                    return (
+                      <label
+                        key={opt.id}
+                        className={`min-h-[42px] px-2.5 rounded-sm border flex items-center justify-center text-xs font-semibold cursor-pointer transition ${
+                          checked
+                            ? 'bg-umber border-terracotta text-cream'
+                            : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="scaleDeck"
+                          checked={checked}
+                          onChange={() => setScaleDeck(opt.id)}
+                          className="visually-hidden"
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ) : mode === 'emoji-movies' ? (
+              <fieldset className="flex flex-col gap-1.5">
+                <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
+                  Cinema Deck
+                </legend>
+                <div className="grid grid-cols-3 gap-2">
+                  {EMOJI_DECK_OPTIONS.map((opt) => {
+                    const checked = emojiEraDeck === opt.id;
+                    return (
+                      <label
+                        key={opt.id}
+                        className={`min-h-[42px] px-2 rounded-sm border flex items-center justify-center text-xs font-semibold cursor-pointer transition ${
+                          checked
+                            ? 'bg-umber border-terracotta text-cream'
+                            : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="emojiEraDeck"
+                          checked={checked}
+                          onChange={() => setEmojiEraDeck(opt.id)}
+                          className="visually-hidden"
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ) : (
+              <PackMultiPicker
+                categories={CATEGORIES}
+                packCounts={BUILTIN_PACK_COUNTS}
+                customPlaylists={customPlaylists}
+                selectedPackIds={packIds}
+                onChange={(nextIds) => setPackIds(nextIds)}
+              />
+            )}
 
             {/* Rounds Radio Fieldset */}
             <fieldset className="flex flex-col gap-1.5">
@@ -735,44 +885,46 @@ export function MultiplayerLobby({
               </div>
             </fieldset>
 
-            <fieldset className="flex flex-col gap-1.5">
-              <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
-                Audio Start
-              </legend>
-              <div className="grid grid-cols-2 gap-2">
-                {(
-                  [
-                    { val: 'intro', label: 'Intro (0s)' },
-                    { val: 'hook', label: 'Hook (~14s)' },
-                  ] as const
-                ).map((opt) => {
-                  const checked = snippetOrigin === opt.val;
-                  const origId = `mp-origin-${opt.val}`;
-                  return (
-                    <label
-                      key={origId}
-                      htmlFor={origId}
-                      className={`min-h-[42px] px-2.5 rounded-sm border flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer transition focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
-                        checked
-                          ? 'bg-umber border-ochre text-ochre'
-                          : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
-                      }`}
-                    >
-                      <input
-                        id={origId}
-                        type="radio"
-                        name="snippetOrigin"
-                        checked={checked}
-                        onChange={() => setSnippetOrigin(opt.val)}
-                        className="visually-hidden"
-                      />
-                      {opt.val === 'hook' && <Flame size={13} aria-hidden="true" />}
-                      <span>{opt.label}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+            {mode !== 'scale-duel' && mode !== 'emoji-movies' && (
+              <fieldset className="flex flex-col gap-1.5">
+                <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
+                  Audio Start
+                </legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { val: 'intro', label: 'Intro (0s)' },
+                      { val: 'hook', label: 'Hook (~14s)' },
+                    ] as const
+                  ).map((opt) => {
+                    const checked = snippetOrigin === opt.val;
+                    const origId = `mp-origin-${opt.val}`;
+                    return (
+                      <label
+                        key={origId}
+                        htmlFor={origId}
+                        className={`min-h-[42px] px-2.5 rounded-sm border flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer transition focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
+                          checked
+                            ? 'bg-umber border-ochre text-ochre'
+                            : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
+                        }`}
+                      >
+                        <input
+                          id={origId}
+                          type="radio"
+                          name="snippetOrigin"
+                          checked={checked}
+                          onChange={() => setSnippetOrigin(opt.val)}
+                          className="visually-hidden"
+                        />
+                        {opt.val === 'hook' && <Flame size={13} aria-hidden="true" />}
+                        <span>{opt.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
           </div>
 
           {/* Room Visibility */}

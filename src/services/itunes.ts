@@ -53,27 +53,27 @@ export async function resolveTrackPreview(
   if (cached) return cached;
 
   if (trackId > 0) {
-    const lookupUrl = `https://itunes.apple.com/lookup?id=${trackId}&country=in`;
-    const resp = await fetch(lookupUrl, { signal });
-    if (!resp.ok) {
-      throw new Error(`iTunes lookup failed (${resp.status})`);
-    }
+    for (const storeCountry of ['in', 'us']) {
+      const lookupUrl = `https://itunes.apple.com/lookup?id=${trackId}&country=${storeCountry}`;
+      const resp = await fetch(lookupUrl, { signal });
+      if (!resp.ok) continue;
 
-    const data = (await resp.json()) as ITunesResponse;
-    const hit = data.results.find((item) => Boolean(item.previewUrl));
+      const data = (await resp.json()) as ITunesResponse;
+      const hit = data.results.find((item) => Boolean(item.previewUrl));
 
-    if (hit && hit.previewUrl) {
-      const resolved: ResolvedTrackPreview = {
-        trackId: hit.trackId,
-        previewUrl: hit.previewUrl,
-        trackName: hit.trackName,
-        artistName: hit.artistName,
-        albumName: hit.collectionName ?? '',
-        artworkUrl: (hit.artworkUrl100 ?? '').replace('100x100bb', '600x600bb'),
-        appleMusicUrl: hit.trackViewUrl,
-      };
-      previewCache.set(trackId, resolved);
-      return resolved;
+      if (hit && hit.previewUrl) {
+        const resolved: ResolvedTrackPreview = {
+          trackId: hit.trackId,
+          previewUrl: hit.previewUrl,
+          trackName: hit.trackName,
+          artistName: hit.artistName,
+          albumName: hit.collectionName ?? '',
+          artworkUrl: (hit.artworkUrl100 ?? '').replace('100x100bb', '600x600bb'),
+          appleMusicUrl: hit.trackViewUrl,
+        };
+        previewCache.set(trackId, resolved);
+        return resolved;
+      }
     }
   }
 
@@ -241,6 +241,7 @@ export async function resolveVerifiedMediaTheme(
     return themeCache.get(cacheKey) ?? null;
   }
 
+  const country = isBollywood ? 'in' : 'us';
   const suffix = isBollywood
     ? 'bollywood soundtrack'
     : group === 'games'
@@ -251,7 +252,7 @@ export async function resolveVerifiedMediaTheme(
   const query = `${title} ${suffix}`.trim();
   const url = `https://itunes.apple.com/search?term=${encodeURIComponent(
     query,
-  )}&entity=musicTrack&country=in&media=music&limit=8`;
+  )}&entity=musicTrack&country=${country}&media=music&limit=10`;
 
   const resp = await fetch(url, { signal });
   if (!resp.ok) return null;

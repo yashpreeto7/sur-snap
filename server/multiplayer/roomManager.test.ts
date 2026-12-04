@@ -686,3 +686,136 @@ test('Multiplayer Song Timeline & Team Battles: anchor sync, spoiler-free placem
 
   manager.destroyRoom(room.code);
 });
+
+test('Multiplayer Scale Duel Live: spoiler-free picks, instant start, and reveal scoring', async () => {
+  const broadcasts: Array<{ code: string; state: PublicRoomState; recipients: string[] }> = [];
+  const directMessages = new Map<string, ServerWsMessage[]>();
+  const now = 1_000_000;
+
+  const manager = new RoomManager({
+    nowFn: () => now,
+    scalePairResolver: async () => ({
+      anchor: {
+        id: 'IND-population',
+        label: '🇮🇳 India',
+        subtitle: 'Asia · Capital: New Delhi (2023)',
+        deck: 'population',
+        metricId: 'population',
+        unit: 'people',
+        value: 1_438_000_000,
+      },
+      challenger: {
+        id: 'JPN-population',
+        label: '🇯🇵 Japan',
+        subtitle: 'Asia · Capital: Tokyo (2023)',
+        deck: 'population',
+        metricId: 'population',
+        unit: 'people',
+        value: 124_500_000,
+      },
+    }),
+    onRoomUpdate: (code, state, recipients) => {
+      broadcasts.push({ code, state, recipients });
+    },
+    onPlayerMessage: (playerId, msg) => {
+      const list = directMessages.get(playerId) ?? [];
+      list.push(msg);
+      directMessages.set(playerId, list);
+    },
+  });
+
+  const room = manager.createRoom('p1', 'Yash', {
+    mode: 'scale-duel',
+    packId: 'population',
+    packIds: ['population'],
+    packName: 'Population',
+    roundCount: 5,
+    stepTimerSec: 30,
+  });
+  assert.ok(room);
+  manager.joinRoom('p2', room.code, 'Aman');
+
+  await manager.startMatch('p1');
+  const playing = manager.getPublicRoomState(room.code);
+  assert.equal(playing?.phase, 'playing');
+  assert.equal(playing?.audioUrl, null);
+  assert.ok(playing?.scaleRound);
+  assert.equal(playing?.scaleRound?.left.value, undefined);
+  assert.equal(playing?.scaleRound?.right.value, undefined);
+  assert.equal(playing?.scaleRound?.winnerSide, undefined);
+
+  manager.submitScaleChoice('p1', 0, 'left');
+  assert.equal(manager.getPublicRoomState(room.code)?.phase, 'playing');
+
+  manager.submitScaleChoice('p2', 0, 'right');
+  const revealed = manager.getPublicRoomState(room.code);
+  assert.equal(revealed?.phase, 'round-reveal');
+  assert.equal(revealed?.scaleRound?.winnerSide, 'left');
+  assert.equal(revealed?.scaleRound?.left.value, 1_438_000_000);
+  assert.equal(revealed?.scaleRound?.right.value, 124_500_000);
+  assert.ok((revealed?.players.find((p) => p.id === 'p1')?.score ?? 0) >= 200);
+  assert.equal(revealed?.players.find((p) => p.id === 'p2')?.score ?? 0, 0);
+
+  manager.destroyRoom(room.code);
+});
+
+test('Multiplayer Cinema Emoji Live: hidden hint unlocks on skip/step, fuzzy match scores cleanly', async () => {
+  const manager = new RoomManager({
+    nowFn: () => 2_000_000,
+    emojiPuzzleResolver: async () => ({
+      id: 'mov-3-idiots',
+      title: '3 Idiots',
+      aliases: ['three idiots'],
+      emojis: '🎓 🛵 🥚 🍼 🔧',
+      year: 2009,
+      hint: 'Aamir Khan, R. Madhavan & Sharman Joshi at ICE',
+      era: 'Bollywood',
+    }),
+  });
+
+  const room = manager.createRoom('p1', 'Yash', {
+    mode: 'emoji-movies',
+    packId: 'bollywood',
+    packIds: ['bollywood'],
+    packName: 'Bollywood',
+    roundCount: 5,
+    stepTimerSec: 60,
+  });
+  assert.ok(room);
+  manager.joinRoom('p2', room.code, 'Aman');
+
+  await manager.startMatch('p1');
+  const playing = manager.getPublicRoomState(room.code);
+  assert.equal(playing?.phase, 'playing');
+  assert.equal(playing?.emojiRound?.hintUnlocked, false);
+  assert.equal(playing?.emojiRound?.hint, undefined);
+  assert.equal(playing?.emojiRound?.revealedTitle, undefined);
+
+  // Wrong guess keeps p1 active; voting skip advances both players to Hint step
+  manager.submitEmojiGuess('p1', 0, 'PK');
+  assert.equal(
+    manager.getPublicRoomState(room.code)?.players.find((p) => p.id === 'p1')?.roundStatus,
+    'guessing',
+  );
+
+  manager.playerSkip('p1', 0);
+  manager.playerSkip('p2', 0);
+  const hintPhase = manager.getPublicRoomState(room.code);
+  assert.equal(hintPhase?.phase, 'playing');
+  assert.equal(hintPhase?.stepIndex, 1);
+  assert.equal(hintPhase?.emojiRound?.hintUnlocked, true);
+  assert.ok(hintPhase?.emojiRound?.hint?.includes('Aamir Khan'));
+
+  manager.submitEmojiGuess('p1', 0, 'three idiots');
+  assert.equal(
+    manager.getPublicRoomState(room.code)?.players.find((p) => p.id === 'p1')?.roundStatus,
+    'solved',
+  );
+  manager.submitEmojiGuess('p2', 0, '3 idiots');
+  const revealed = manager.getPublicRoomState(room.code);
+  assert.equal(revealed?.phase, 'round-reveal');
+  assert.equal(revealed?.emojiRound?.revealedTitle, '3 Idiots');
+  assert.ok((revealed?.players.find((p) => p.id === 'p1')?.score ?? 0) >= 175);
+
+  manager.destroyRoom(room.code);
+});

@@ -8,10 +8,13 @@ export interface ITunesCandidateTrack {
 }
 
 const SPAM_AUDIO_RE =
-  /\b(karaoke|8-bit|8 bit|chiptune|lofi|lo-fi|slowed|reverb|ringtone|music box|piano cover|guitar cover|tribute|cover band|parody|Workout|Instrumental Version|made famous by|in the style of)\b/i;
+  /\b(karaoke|8-bit|8 bit|chiptune|lofi|lo-fi|slowed|reverb|ringtone|music box|lullaby|workout|made famous by|in the style of|parody|tribute to)\b/i;
 
 const OST_KEYWORDS_RE =
-  /\b(soundtrack|motion picture|original score|theme|ost|opening|ending|tv series|television|video game)\b/i;
+  /\b(soundtrack|motion picture|original score|original game|video game|theme|ost|opening|ending|tv series|television|main title|end credits)\b/i;
+
+const GAME_OST_CONTEXT_RE =
+  /\b(video\s*game|original\s*game|game\s*soundtrack|greatest\s*video\s*game|arcade|nintendo|bandai\s*namco|sega|capcom|konami|square\s*enix|atari|aperture\s*science|super\s*guitar\s*bros|martin\s*o['’]?\s*donnell|gustavo\s*santaolalla|c418|toby\s*fox|mick\s*gordon|koji\s*kondo|nobuo\s*uematsu|jeremy\s*soule|yoko\s*shimomura|bear\s*mccreary|akira\s*yamaoka|darren\s*korb|lena\s*raine|christopher\s*larkin|shoji\s*meguro|harry\s*gregson-williams|gamerip|vgm)\b/i;
 
 export function normalizeThemeMatchText(raw: string): string {
   return String(raw || '')
@@ -24,13 +27,31 @@ export function normalizeThemeMatchText(raw: string): string {
     .trim();
 }
 
-function getCoreWords(norm: string): string[] {
-  return norm.split(' ').filter((w) => w.length >= 2);
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function matchesExactTitleBoundary(normalizedHaystack: string, normalizedTitle: string): boolean {
+  if (!normalizedHaystack || !normalizedTitle) return false;
+  if (normalizedHaystack === normalizedTitle) return true;
+  // Require the title phrase at start OR exact boundary (prevents "Rogue" matching "Rogue One" if we check trailing words)
+  const startsPattern = new RegExp(
+    `^${escapeRegExp(normalizedTitle)}(?:\\s+(?:original|motion|video|game|soundtrack|score|theme|ost|vol|part|pt|season|main|end|opening|ending|deluxe|collector|collectors|special|remaster|champ|edition|country|island|from|$))`,
+    'i',
+  );
+  if (startsPattern.test(normalizedHaystack)) return true;
+
+  // Allow 2+ multi-word titles inside collection/track cleanly at word boundaries
+  if (normalizedTitle.split(' ').length >= 2) {
+    const phrasePattern = new RegExp(`\\b${escapeRegExp(normalizedTitle)}\\b`, 'i');
+    return phrasePattern.test(normalizedHaystack);
+  }
+  return false;
 }
 
 /**
  * Verifies an iTunes track candidate genuinely belongs to the target media title
- * (matching soundtrack album or title + OST/theme keywords, rejecting covers/karaoke).
+ * using strict phrase boundaries and explicit soundtrack/game context.
  */
 export function isVerifiedMediaThemeMatch(
   itemTitle: string,
@@ -51,36 +72,31 @@ export function isVerifiedMediaThemeMatch(
   }
 
   const normItem = normalizeThemeMatchText(itemTitle);
-  if (normItem.length < 2) return false;
+  if (normItem.length < 3) return false;
 
   const normAlbum = normalizeThemeMatchText(candidate.collectionName || '');
   const normTrack = normalizeThemeMatchText(candidate.trackName || '');
 
-  // Strong album match (e.g., film soundtrack album matches the movie/game/show title)
-  const itemWords = getCoreWords(normItem);
-  const albumMatchesTitle =
-    normAlbum.includes(normItem) ||
-    (itemWords.length >= 2 && itemWords.every((w) => normAlbum.includes(w)));
-
-  const trackMatchesTitle =
-    normTrack.includes(normItem) ||
-    (itemWords.length >= 2 && itemWords.every((w) => normTrack.includes(w)));
+  const albumHit = matchesExactTitleBoundary(normAlbum, normItem);
+  const trackHit = matchesExactTitleBoundary(normTrack, normItem);
 
   if (options?.isBollywood || group === 'music') {
-    return albumMatchesTitle || trackMatchesTitle;
+    return albumHit || trackHit;
   }
 
-  if (albumMatchesTitle) {
-    if (group === 'games' || group === 'tv') {
-      return OST_KEYWORDS_RE.test(candidate.collectionName || '') || OST_KEYWORDS_RE.test(candidate.trackName) || normItem.length >= 6;
+  if (group === 'games') {
+    if (!albumHit && !trackHit) return false;
+    // Reject obvious non-game franchise bleeds (Star Wars, Lord of the Rings, Social Network, etc.)
+    if (/\b(motion picture|rogue one|lord of the rings|fellowship|social network|harry potter|avengers)\b/i.test(fullMeta)) {
+      return false;
     }
-    return true;
+    return GAME_OST_CONTEXT_RE.test(fullMeta);
   }
 
-  if (trackMatchesTitle && OST_KEYWORDS_RE.test(fullMeta)) {
-    return true;
+  if (group === 'tv') {
+    return (albumHit || trackHit) && OST_KEYWORDS_RE.test(fullMeta);
   }
 
-  return false;
+  // Global movies
+  return albumHit && OST_KEYWORDS_RE.test(fullMeta);
 }
-

@@ -10,24 +10,34 @@ import {
   Eye,
   EyeOff,
   FastForward,
+  Film,
   Flame,
   Globe,
+  HelpCircle,
   Lock,
   LogOut,
   Pause,
   Play,
   RotateCcw,
+  Scale,
+  Search,
   SkipForward,
   Trophy,
   UserX,
   Users,
 } from 'lucide-react';
 import { BUILTIN_PACK_COUNTS, CATEGORIES } from '../../data/categories';
+import emojiMoviesRaw from '../../data/arcade/emoji-movies.json';
 import {
   getCachedCatalogTracks,
   loadBuiltinPacksForIds,
   scheduleIdleCatalogPreload,
 } from '../../data/catalogClient';
+import {
+  suggestEmojiMovies,
+  type EmojiMoviePuzzle,
+} from '../../utils/arcade/emojiMoviesEngine';
+import { formatMetricValue } from '../../utils/arcade/scaleDuelEngine';
 import { collectRoomCustomTracks, normalizePackIds } from '../../utils/packSelection';
 import { PackMultiPicker } from './PackMultiPicker';
 import { AudioEngine } from '../../services/audioEngine';
@@ -70,6 +80,8 @@ interface MultiplayerRoomViewProps {
   onSubmitGuess: (roundIndex: number, suggestion: SearchSuggestion) => void;
   onSubmitArtistChoice: (roundIndex: number, choiceIndex: number) => void;
   onSubmitTimelineSlot: (roundIndex: number, slotIndex: number) => void;
+  onSubmitScaleChoice: (roundIndex: number, side: 'left' | 'right') => void;
+  onSubmitEmojiGuess: (roundIndex: number, guess: string) => void;
   onSwitchTeam: (team: TeamId) => void;
   onSkipStep: (roundIndex: number) => void;
   onHostForceSkip: (roundIndex: number) => void;
@@ -81,12 +93,29 @@ interface MultiplayerRoomViewProps {
   onLeaveRoom: () => void;
 }
 
+const EMOJI_MOVIES_CATALOG = emojiMoviesRaw as EmojiMoviePuzzle[];
+
 const MODE_LABELS: Record<RoomMode, string> = {
   'classic-sync': 'Classic Sync',
   'speed-race': 'Speed Race',
   'buzz-in': 'Buzz-In',
   'artist-blitz': 'Artist Blitz',
   'song-timeline': 'Song Timeline',
+  'scale-duel': 'Scale Duel Live',
+  'emoji-movies': 'Cinema Emoji Live',
+};
+
+const SCALE_DECK_LABELS: Record<string, string> = {
+  all: 'All Stats (249)',
+  population: 'Population',
+  area: 'Land Area',
+  borders: 'Borders',
+};
+
+const EMOJI_DECK_LABELS: Record<string, string> = {
+  all: 'All Films (136)',
+  bollywood: 'Bollywood',
+  global: 'Global Cinema',
 };
 
 function getAttemptIdxForRoomStep(
@@ -249,6 +278,8 @@ export function MultiplayerRoomView({
   onSubmitGuess,
   onSubmitArtistChoice,
   onSubmitTimelineSlot,
+  onSubmitScaleChoice,
+  onSubmitEmojiGuess,
   onSwitchTeam,
   onSkipStep,
   onHostForceSkip,
@@ -304,6 +335,20 @@ export function MultiplayerRoomView({
     atAttempt: number;
     step: number;
   } | null>(null);
+  const [emojiDraft, setEmojiDraft] = useState<{ roundKey: string; text: string }>({
+    roundKey: '',
+    text: '',
+  });
+  const isArcadeMode = room.mode === 'scale-duel' || room.mode === 'emoji-movies';
+  const activeEmojiKey = `${room.currentRound}:${room.emojiRound?.id ?? ''}`;
+  const emojiInput = emojiDraft.roundKey === activeEmojiKey ? emojiDraft.text : '';
+  const emojiSuggestions = useMemo(
+    () =>
+      room.mode === 'emoji-movies' && emojiInput.trim().length > 0
+        ? suggestEmojiMovies(emojiInput, EMOJI_MOVIES_CATALOG, 6)
+        : [],
+    [room.mode, emojiInput],
+  );
 
   const lastAutoPlayedKeyRef = useRef<string>('');
   const guessInputRef = useRef<HTMLInputElement>(null);
@@ -360,7 +405,7 @@ export function MultiplayerRoomView({
   // Fetch round audio whenever a fresh round audioUrl arrives
   useEffect(() => {
     const audioUrl = room.audioUrl;
-    if (!audioUrl || room.phase === 'lobby' || room.phase === 'finished') {
+    if (isArcadeMode || !audioUrl || room.phase === 'lobby' || room.phase === 'finished') {
       audioEngine.stop();
       return;
     }
@@ -374,7 +419,15 @@ export function MultiplayerRoomView({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [room.audioUrl, room.currentRound, room.phase, audioEngine, fetchAndSyncAudio, loadedAudio]);
+  }, [
+    isArcadeMode,
+    room.audioUrl,
+    room.currentRound,
+    room.phase,
+    audioEngine,
+    fetchAndSyncAudio,
+    loadedAudio,
+  ]);
 
   // Stop audio immediately when someone buzzes in
   useEffect(() => {
@@ -496,13 +549,21 @@ export function MultiplayerRoomView({
       return room.phase === 'buzz-window' && room.buzzedPlayerId === myPlayer.id;
     }
     if (room.phase !== 'playing') return false;
-    if (room.mode === 'classic-sync' || room.mode === 'artist-blitz' || room.mode === 'song-timeline') {
+    if (
+      room.mode === 'classic-sync' ||
+      room.mode === 'artist-blitz' ||
+      room.mode === 'song-timeline' ||
+      room.mode === 'scale-duel'
+    ) {
       return (
         myPlayer.roundStatus !== 'skipped' &&
         myPlayer.roundStatus !== 'wrong' &&
         myPlayer.roundStatus !== 'artist-match' &&
         myPlayer.roundStatus !== 'ready'
       );
+    }
+    if (room.mode === 'emoji-movies') {
+      return myPlayer.roundStatus !== 'skipped';
     }
     return myPlayer.attemptIndex < ATTEMPT_DURATIONS.length;
   })();
@@ -570,7 +631,7 @@ export function MultiplayerRoomView({
               2 Teams
             </span>
           )}
-          {room.snippetOrigin === 'hook' && (
+          {!isArcadeMode && room.snippetOrigin === 'hook' && (
             <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-terracotta-warm bg-umber border border-terracotta/45 px-2 py-0.5 rounded-sm">
               <Flame size={11} aria-hidden="true" />
               <span>Hook ~14s</span>
@@ -654,19 +715,42 @@ export function MultiplayerRoomView({
                       <select
                         id="lobby-mode"
                         value={room.mode}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const nextMode = e.target.value as RoomMode;
+                          const isNextScale = nextMode === 'scale-duel';
+                          const isNextEmoji = nextMode === 'emoji-movies';
+                          const nextPackId = isNextScale
+                            ? 'all'
+                            : isNextEmoji
+                              ? 'all'
+                              : isArcadeMode
+                                ? 'all-india'
+                                : room.packId;
+                          const nextPackIds =
+                            isNextScale || isNextEmoji
+                              ? [nextPackId]
+                              : isArcadeMode
+                                ? ['all-india']
+                                : roomPackIds;
+                          const nextPackName = isNextScale
+                            ? SCALE_DECK_LABELS.all
+                            : isNextEmoji
+                              ? EMOJI_DECK_LABELS.all
+                              : isArcadeMode
+                                ? 'All India Mix'
+                                : room.packName;
                           onUpdateSettings({
-                            mode: e.target.value as RoomMode,
-                            packId: room.packId,
-                            packIds: roomPackIds,
-                            packName: room.packName,
+                            mode: nextMode,
+                            packId: nextPackId,
+                            packIds: nextPackIds,
+                            packName: nextPackName,
                             roundCount: room.roundCount,
                             stepTimerSec: room.stepTimerSec,
                             buzzTimeSec: room.buzzTimeSec,
                             teamMode: room.teamMode,
                             snippetOrigin: room.snippetOrigin,
-                          })
-                        }
+                          });
+                        }}
                         className="px-3 py-2 rounded-sm bg-mahogany border border-bronze focus:border-terracotta focus:outline-none text-xs text-cream"
                       >
                         <option value="classic-sync">Classic Sync</option>
@@ -674,6 +758,8 @@ export function MultiplayerRoomView({
                         <option value="buzz-in">Buzz-In</option>
                         <option value="artist-blitz">Artist Blitz</option>
                         <option value="song-timeline">Song Timeline</option>
+                        <option value="scale-duel">Scale Duel Live</option>
+                        <option value="emoji-movies">Cinema Emoji Live</option>
                       </select>
                     </div>
 
@@ -762,13 +848,85 @@ export function MultiplayerRoomView({
                     )}
                   </div>
 
-                  <PackMultiPicker
-                    categories={CATEGORIES}
-                    packCounts={BUILTIN_PACK_COUNTS}
-                    customPlaylists={customPlaylists}
-                    selectedPackIds={roomPackIds}
-                    onChange={handleLobbyPackChange}
-                  />
+                  {room.mode === 'scale-duel' ? (
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
+                        World Stat Deck
+                      </span>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {Object.entries(SCALE_DECK_LABELS).map(([id, label]) => {
+                          const active = (roomPackIds[0] ?? 'all') === id;
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              onClick={() =>
+                                onUpdateSettings({
+                                  mode: room.mode,
+                                  packId: id,
+                                  packIds: [id],
+                                  packName: label,
+                                  roundCount: room.roundCount,
+                                  stepTimerSec: room.stepTimerSec,
+                                  buzzTimeSec: room.buzzTimeSec,
+                                })
+                              }
+                              className={`px-3 py-2 rounded-sm border text-xs font-semibold cursor-pointer transition ${
+                                active
+                                  ? 'bg-umber border-terracotta text-cream'
+                                  : 'bg-mahogany border-bronze text-sand hover:text-cream'
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : room.mode === 'emoji-movies' ? (
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
+                        Cinema Deck
+                      </span>
+                      <div className="grid grid-cols-3 gap-2">
+                        {Object.entries(EMOJI_DECK_LABELS).map(([id, label]) => {
+                          const active = (roomPackIds[0] ?? 'all') === id;
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              onClick={() =>
+                                onUpdateSettings({
+                                  mode: room.mode,
+                                  packId: id,
+                                  packIds: [id],
+                                  packName: label,
+                                  roundCount: room.roundCount,
+                                  stepTimerSec: room.stepTimerSec,
+                                  buzzTimeSec: room.buzzTimeSec,
+                                })
+                              }
+                              className={`px-3 py-2 rounded-sm border text-xs font-semibold cursor-pointer transition ${
+                                active
+                                  ? 'bg-umber border-terracotta text-cream'
+                                  : 'bg-mahogany border-bronze text-sand hover:text-cream'
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <PackMultiPicker
+                      categories={CATEGORIES}
+                      packCounts={BUILTIN_PACK_COUNTS}
+                      customPlaylists={customPlaylists}
+                      selectedPackIds={roomPackIds}
+                      onChange={handleLobbyPackChange}
+                    />
+                  )}
 
                   <fieldset className="flex flex-wrap items-center justify-between gap-3 rounded-sm bg-mahogany border border-brass-taupe px-3 py-2.5">
                     <legend className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay px-1">
@@ -875,54 +1033,56 @@ export function MultiplayerRoomView({
                       </div>
                     </fieldset>
 
-                    <fieldset className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-mahogany border border-brass-taupe px-3 py-2.5">
-                      <legend className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay px-1">
-                        Audio Start
-                      </legend>
-                      <div className="flex items-center gap-2">
-                        {(
-                          [
-                            { val: 'intro', label: 'Intro (0s)' },
-                            { val: 'hook', label: 'Hook (~14s)' },
-                          ] as const
-                        ).map((opt) => {
-                          const checked = room.snippetOrigin === opt.val;
-                          const oid = `lobby-origin-${opt.val}`;
-                          return (
-                            <label
-                              key={oid}
-                              htmlFor={oid}
-                              className={`px-3 py-1.5 rounded-sm border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
-                                checked
-                                  ? 'bg-umber border-ochre text-ochre'
-                                  : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
-                              }`}
-                            >
-                              <input
-                                id={oid}
-                                type="radio"
-                                name="lobbyOrigin"
-                                checked={checked}
-                                onChange={() =>
-                                  onUpdateSettings({
-                                    mode: room.mode,
-                                    packId: room.packId,
-                                    packIds: roomPackIds,
-                                    packName: room.packName,
-                                    roundCount: room.roundCount,
-                                    stepTimerSec: room.stepTimerSec,
-                                    buzzTimeSec: room.buzzTimeSec,
-                                    snippetOrigin: opt.val as SnippetOrigin,
-                                  })
-                                }
-                                className="visually-hidden"
-                              />
-                              <span>{opt.label}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
+                    {!isArcadeMode && (
+                      <fieldset className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-mahogany border border-brass-taupe px-3 py-2.5">
+                        <legend className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay px-1">
+                          Audio Start
+                        </legend>
+                        <div className="flex items-center gap-2">
+                          {(
+                            [
+                              { val: 'intro', label: 'Intro (0s)' },
+                              { val: 'hook', label: 'Hook (~14s)' },
+                            ] as const
+                          ).map((opt) => {
+                            const checked = room.snippetOrigin === opt.val;
+                            const oid = `lobby-origin-${opt.val}`;
+                            return (
+                              <label
+                                key={oid}
+                                htmlFor={oid}
+                                className={`px-3 py-1.5 rounded-sm border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
+                                  checked
+                                    ? 'bg-umber border-ochre text-ochre'
+                                    : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
+                                }`}
+                              >
+                                <input
+                                  id={oid}
+                                  type="radio"
+                                  name="lobbyOrigin"
+                                  checked={checked}
+                                  onChange={() =>
+                                    onUpdateSettings({
+                                      mode: room.mode,
+                                      packId: room.packId,
+                                      packIds: roomPackIds,
+                                      packName: room.packName,
+                                      roundCount: room.roundCount,
+                                      stepTimerSec: room.stepTimerSec,
+                                      buzzTimeSec: room.buzzTimeSec,
+                                      snippetOrigin: opt.val as SnippetOrigin,
+                                    })
+                                  }
+                                  className="visually-hidden"
+                                />
+                                <span>{opt.label}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </fieldset>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -1020,8 +1180,8 @@ export function MultiplayerRoomView({
             room.phase === 'playing' ||
             room.phase === 'buzz-window') && (
             <div className="flex flex-col gap-5">
-              {/* Snippet Progress Boxes */}
-              {room.mode === 'artist-blitz' ? (
+              {/* Snippet Progress Boxes (Music Modes Only) */}
+              {isArcadeMode ? null : room.mode === 'artist-blitz' ? (
                 <div className="grid grid-cols-2 gap-2.5 max-w-sm" role="group" aria-label="Snippet durations">
                   {[
                     { step: 0, idx: 2, dur: 3, pts: 250 },
@@ -1109,8 +1269,61 @@ export function MultiplayerRoomView({
                 </div>
               ) : null}
 
-              {/* Audio Loader / Player Controls */}
-              <div className="rounded-sm bg-espresso border border-brass-taupe p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+              {/* Audio Loader / Player Controls (Hidden for Visual Arcade Modes) */}
+              {isArcadeMode ? (
+                <div className="rounded-sm bg-espresso border border-brass-taupe px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 text-xs text-sand">
+                    {room.mode === 'scale-duel' ? (
+                      <Scale size={16} className="text-terracotta-warm shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Film size={16} className="text-ochre shrink-0" aria-hidden="true" />
+                    )}
+                    <span>
+                      {room.mode === 'scale-duel'
+                        ? 'Which country ranks HIGHER? Picks stay private until everyone locks in (+200 base pts + up to 50 speed pts).'
+                        : room.stepIndex === 0
+                          ? 'Solve from the emojis alone for 300+ pts, or vote Skip to unlock the Plot Hint.'
+                          : 'Plot Hint unlocked! Solve now for 175+ pts.'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {myPlayer?.roundStatus !== 'solved' && (
+                      <button
+                        type="button"
+                        disabled={
+                          room.phase !== 'playing' ||
+                          myPlayer?.roundStatus === 'skipped' ||
+                          myPlayer?.roundStatus === 'ready'
+                        }
+                        onClick={() => onSkipStep(room.currentRound)}
+                        className="px-3.5 py-2 rounded-sm bg-mahogany hover:bg-umber border border-bronze text-xs font-semibold text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+                      >
+                        <SkipForward size={13} aria-hidden="true" />
+                        <span>
+                          {room.mode === 'emoji-movies' && room.stepIndex === 0
+                            ? 'Vote Hint'
+                            : 'Vote Reveal'}
+                        </span>
+                      </button>
+                    )}
+                    {isHost && room.phase === 'playing' && (
+                      <button
+                        type="button"
+                        onClick={() => onHostForceSkip(room.currentRound)}
+                        className="px-3.5 py-2 rounded-sm bg-umber hover:bg-mahogany border border-ochre/45 text-xs font-semibold text-ochre inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <FastForward size={13} aria-hidden="true" />
+                        <span>
+                          {room.mode === 'emoji-movies' && room.stepIndex === 0
+                            ? 'Force Hint'
+                            : 'Force Reveal'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-sm bg-espresso border border-brass-taupe p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
                 {audioLoadError ? (
                   <div className="flex items-center justify-between gap-3 w-full text-xs text-rust">
                     <span>{audioLoadError}</span>
@@ -1358,7 +1571,8 @@ export function MultiplayerRoomView({
                     </div>
                   </>
                 )}
-              </div>
+                </div>
+              )}
 
               {/* Buzz Status Banner */}
               {room.mode === 'buzz-in' && room.phase === 'buzz-window' && (
@@ -1395,7 +1609,141 @@ export function MultiplayerRoomView({
               )}
 
               {/* Guess Area by Mode */}
-              {room.mode === 'artist-blitz' ? (
+              {room.mode === 'scale-duel' && room.scaleRound ? (
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[11px] font-mono uppercase tracking-[0.12em] text-ochre">
+                      {room.scaleRound.deckLabel} · Unit: {room.scaleRound.unit}
+                    </span>
+                    {!canCurrentPlayerGuess && (
+                      <span className="text-xs font-mono text-sand">
+                        Choice Locked · Waiting on room...
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    {(
+                      [
+                        { side: 'left' as const, item: room.scaleRound.left },
+                        { side: 'right' as const, item: room.scaleRound.right },
+                      ]
+                    ).map(({ side, item }) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        disabled={!canCurrentPlayerGuess}
+                        onClick={() => onSubmitScaleChoice(room.currentRound, side)}
+                        className="rounded-sm bg-espresso hover:bg-umber border border-bronze hover:border-terracotta p-5 text-left flex flex-col justify-between gap-3 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <div>
+                          <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
+                            {side === 'left' ? 'Contender A' : 'Contender B'}
+                          </span>
+                          <h3 className="font-display text-2xl font-normal text-cream mt-1">
+                            {item.label}
+                          </h3>
+                          <p className="text-xs text-sand mt-1">{item.subtitle}</p>
+                        </div>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold font-mono text-terracotta-warm">
+                          <Check size={14} aria-hidden="true" />
+                          <span>Pick Higher {room.scaleRound?.unit}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : room.mode === 'emoji-movies' && room.emojiRound ? (
+                <div className="flex flex-col gap-3.5">
+                  <div className="rounded-sm bg-espresso border border-brass-taupe p-5 text-center flex flex-col items-center gap-3">
+                    <div className="flex items-center gap-2 flex-wrap justify-center">
+                      <span className="px-2 py-0.5 rounded-sm bg-umber border border-bronze text-[10px] font-mono uppercase tracking-wider text-ochre">
+                        {room.emojiRound.era}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-sm bg-mahogany border border-brass-taupe text-[10px] font-mono text-sand">
+                        {room.emojiRound.year}
+                      </span>
+                    </div>
+                    <div
+                      className="text-3xl sm:text-5xl tracking-[0.22em] py-2 select-none"
+                      aria-label={`Movie emoji clues: ${room.emojiRound.emojis}`}
+                    >
+                      {room.emojiRound.emojis}
+                    </div>
+                    {room.emojiRound.hintUnlocked && room.emojiRound.hint && (
+                      <div className="w-full max-w-xl rounded-sm bg-umber/60 border border-ochre/45 px-3.5 py-2 text-xs text-cream flex items-center justify-center gap-2">
+                        <HelpCircle size={14} className="text-ochre shrink-0" aria-hidden="true" />
+                        <span>{room.emojiRound.hint}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!canCurrentPlayerGuess || !emojiInput.trim()) return;
+                      const guess =
+                        emojiSuggestions.length > 0 &&
+                        emojiSuggestions[0].title.toLowerCase().includes(emojiInput.trim().toLowerCase())
+                          ? emojiSuggestions[0].title
+                          : emojiInput.trim();
+                      onSubmitEmojiGuess(room.currentRound, guess);
+                      setEmojiDraft({ roundKey: activeEmojiKey, text: '' });
+                    }}
+                    className="flex flex-col gap-2"
+                  >
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <Search
+                          size={15}
+                          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-clay pointer-events-none"
+                          aria-hidden="true"
+                        />
+                        <input
+                          type="text"
+                          value={emojiInput}
+                          disabled={!canCurrentPlayerGuess}
+                          onChange={(e) =>
+                            setEmojiDraft({ roundKey: activeEmojiKey, text: e.target.value })
+                          }
+                          placeholder={
+                            myPlayer?.roundStatus === 'solved'
+                              ? 'You already solved this film!'
+                              : 'Type movie title...'
+                          }
+                          className="w-full pl-9 pr-3.5 py-2.5 min-h-[46px] rounded-sm bg-espresso border border-bronze focus:border-terracotta focus:outline-none text-sm text-cream placeholder:text-clay disabled:opacity-50"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={!canCurrentPlayerGuess || !emojiInput.trim()}
+                        className="px-5 py-2.5 rounded-sm bg-terracotta hover:bg-terracotta-warm text-espresso text-xs sm:text-sm font-bold cursor-pointer transition analog-btn disabled:opacity-45"
+                      >
+                        Submit
+                      </button>
+                    </div>
+                    {canCurrentPlayerGuess && emojiSuggestions.length > 0 && (
+                      <div className="rounded-sm bg-espresso border border-bronze divide-y divide-brass-taupe/40 overflow-hidden">
+                        {emojiSuggestions.map((movie) => (
+                          <button
+                            key={movie.id}
+                            type="button"
+                            onClick={() => {
+                              onSubmitEmojiGuess(room.currentRound, movie.title);
+                              setEmojiDraft({ roundKey: activeEmojiKey, text: '' });
+                            }}
+                            className="w-full px-3.5 py-2 text-left text-xs text-cream hover:bg-umber flex items-center justify-between gap-2 cursor-pointer"
+                          >
+                            <span className="font-semibold">{movie.title}</span>
+                            <span className="font-mono text-[11px] text-clay">
+                              {movie.era} · {movie.year}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </form>
+                </div>
+              ) : room.mode === 'artist-blitz' ? (
                 <div className="flex flex-col gap-2">
                   <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-ochre">
                     Pick the Artist
@@ -1493,6 +1841,107 @@ export function MultiplayerRoomView({
                   onSelectGuess={(suggestion) => onSubmitGuess(room.currentRound, suggestion)}
                 />
               )}
+            </div>
+          )}
+
+          {room.phase === 'round-reveal' && room.mode === 'scale-duel' && room.scaleRound && (
+            <div className="flex flex-col gap-5">
+              <div className="rounded-sm bg-espresso border border-terracotta/45 p-4 flex flex-col gap-4">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-ochre">
+                    Round {room.currentRound + 1} Result · {room.scaleRound.deckLabel}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {(
+                    [
+                      { side: 'left' as const, item: room.scaleRound.left },
+                      { side: 'right' as const, item: room.scaleRound.right },
+                    ]
+                  ).map(({ side, item }) => {
+                    const isWinner =
+                      room.scaleRound?.winnerSide === 'tie' || room.scaleRound?.winnerSide === side;
+                    return (
+                      <div
+                        key={item.id}
+                        className={`rounded-sm border p-4 flex flex-col gap-1.5 ${
+                          isWinner
+                            ? 'bg-umber border-sage'
+                            : 'bg-mahogany border-brass-taupe opacity-85'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="font-display text-xl text-cream">{item.label}</h3>
+                          {isWinner && (
+                            <span className="px-2 py-0.5 rounded-sm bg-sage/20 border border-sage/50 text-[10px] font-mono font-bold text-sage uppercase">
+                              {room.scaleRound?.winnerSide === 'tie' ? 'Tie' : 'Higher'}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-sand">{item.subtitle}</p>
+                        {typeof item.value === 'number' && (
+                          <div className="font-mono text-lg font-bold text-terracotta-warm mt-1">
+                            {formatMetricValue(item.value, room.scaleRound?.unit ?? '')}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs text-sand">
+                  Next round starts automatically when timer finishes.
+                </span>
+                {isHost && (
+                  <button
+                    type="button"
+                    onClick={onNextRound}
+                    className="py-2.5 px-5 rounded-sm bg-terracotta hover:bg-terracotta-warm text-xs sm:text-sm font-bold text-espresso inline-flex items-center gap-1.5 cursor-pointer transition analog-btn"
+                  >
+                    <span>
+                      {room.currentRound + 1 >= room.totalRounds ? 'See Final Podium' : 'Next Round'}
+                    </span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {room.phase === 'round-reveal' && room.mode === 'emoji-movies' && room.emojiRound && (
+            <div className="flex flex-col gap-5">
+              <div className="rounded-sm bg-espresso border border-terracotta/45 p-5 flex flex-col items-center text-center gap-2.5">
+                <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-ochre">
+                  Round {room.currentRound + 1} Answer · {room.emojiRound.era} ({room.emojiRound.year})
+                </span>
+                <div className="text-3xl tracking-[0.2em]">{room.emojiRound.emojis}</div>
+                <h2 className="font-display text-2xl font-normal text-cream mt-1">
+                  {room.emojiRound.revealedTitle}
+                </h2>
+                {room.emojiRound.hint && (
+                  <p className="text-xs text-sand max-w-lg">{room.emojiRound.hint}</p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs text-sand">
+                  Next round starts automatically when timer finishes.
+                </span>
+                {isHost && (
+                  <button
+                    type="button"
+                    onClick={onNextRound}
+                    className="py-2.5 px-5 rounded-sm bg-terracotta hover:bg-terracotta-warm text-xs sm:text-sm font-bold text-espresso inline-flex items-center gap-1.5 cursor-pointer transition analog-btn"
+                  >
+                    <span>
+                      {room.currentRound + 1 >= room.totalRounds ? 'See Final Podium' : 'Next Round'}
+                    </span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

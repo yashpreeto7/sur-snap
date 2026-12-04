@@ -219,6 +219,14 @@ export class MultiplayerClient {
     this.send({ type: 'submit_timeline_slot', roundIndex, slotIndex });
   }
 
+  submitScaleChoice(roundIndex: number, side: 'left' | 'right'): void {
+    this.send({ type: 'submit_scale_choice', roundIndex, side });
+  }
+
+  submitEmojiGuess(roundIndex: number, guess: string): void {
+    this.send({ type: 'submit_emoji_guess', roundIndex, guess });
+  }
+
   switchTeam(team: TeamId): void {
     this.send({ type: 'switch_team', team });
   }

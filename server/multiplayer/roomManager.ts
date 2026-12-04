@@ -1,10 +1,12 @@
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { ATTEMPT_DURATIONS, type CatalogTrack, type GuessStatus, type SnippetOrigin } from '../../src/types/game.ts';
 import {
   BUZZ_TIME_PRESETS,
   MAX_ROOM_PLAYERS,
   MULTIPLAYER_STEP_POINTS,
   STEP_TIMER_PRESETS,
+  type EmojiMoviePublicRound,
   type GuessSubmissionCandidate,
   type PlayerRoundStatus,
   type PublicRoomPlayer,
@@ -15,14 +17,25 @@ import {
   type RoomPhase,
   type RoomSettingsInput,
   type RoomTrackInput,
+  type ScaleDuelPublicRound,
   type ServerWsMessage,
   type TeamId,
   type TimelineCardItem,
 } from '../../src/types/multiplayer.ts';
+import {
+  evaluateEmojiMovieGuess,
+  type EmojiMoviePuzzle,
+} from '../../src/utils/arcade/emojiMoviesEngine.ts';
+import {
+  createInitialScalePair,
+  type ScaleDeckId,
+  type ScalePair,
+} from '../../src/utils/arcade/scaleDuelEngine.ts';
 import { buildArtistChoices } from '../../src/utils/artistQuizEngine.ts';
 import { evaluateGuess } from '../../src/utils/matching.ts';
 import { normalizePackIds } from '../../src/utils/packSelection.ts';
 import { evaluateTimelinePlacement, type TimelineTrack } from '../../src/utils/timelineEngine.ts';
+import { getWorldScaleItems } from '../arcade/worldScaleHandler.ts';
 import {
   pickTimelineAnchorCard,
   resolveNextRoundTrack,
@@ -30,6 +43,16 @@ import {
   type ResolvedRoundTrack,
   type RoomTrackResolver,
 } from './trackResolver.ts';
+
+const EMOJI_MOVIES_CATALOG: EmojiMoviePuzzle[] = JSON.parse(
+  readFileSync(new URL('../../src/data/arcade/emoji-movies.json', import.meta.url), 'utf8'),
+) as EmojiMoviePuzzle[];
+
+const SCALE_DECK_LABELS: Record<string, string> = {
+  population: 'Country Population',
+  area: 'Land & Water Area',
+  borders: 'Border Neighbors',
+};
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const TOTAL_STEPS = ATTEMPT_DURATIONS.length; // 6
@@ -57,6 +80,8 @@ interface InternalPlayer {
   joinedAt: number;
   timelineCards: TimelineCardItem[];
   pendingTimelineCorrect?: boolean;
+  pendingScaleSide?: 'left' | 'right' | null;
+  pendingScaleSubmittedAt?: number;
 }
 
 export interface InternalRoom {
@@ -84,15 +109,29 @@ export interface InternalRoom {
   currentRoundData: ResolvedRoundTrack | null;
   lastRevealedTrack: ResolvedRoundTrack['track'] | null;
   timelineAnchor: TimelineCardItem | null;
+  currentScalePair: ScalePair | null;
+  currentEmojiPuzzle: EmojiMoviePuzzle | null;
   notice: string | null;
   players: Map<string, InternalPlayer>;
   activeTimer: ReturnType<typeof setTimeout> | null;
   idleTimer: ReturnType<typeof setTimeout> | null;
 }
 
+export type ScalePairResolver = (
+  packIds: string[],
+  usedKeys: Set<string>,
+) => Promise<ScalePair | null>;
+
+export type EmojiPuzzleResolver = (
+  packIds: string[],
+  usedKeys: Set<string>,
+) => Promise<EmojiMoviePuzzle | null>;
+
 export interface RoomManagerOptions {
   nowFn?: () => number;
   trackResolver?: RoomTrackResolver;
+  scalePairResolver?: ScalePairResolver;
+  emojiPuzzleResolver?: EmojiPuzzleResolver;
   onRoomUpdate?: (roomCode: string, state: PublicRoomState, recipientPlayerIds: string[]) => void;
   onPlayerMessage?: (playerId: string, message: ServerWsMessage) => void;
 }
@@ -111,11 +150,64 @@ function normalizeMode(raw: string): RoomMode {
     raw === 'speed-race' ||
     raw === 'buzz-in' ||
     raw === 'artist-blitz' ||
-    raw === 'song-timeline'
+    raw === 'song-timeline' ||
+    raw === 'scale-duel' ||
+    raw === 'emoji-movies'
   ) {
     return raw;
   }
   return 'classic-sync';
+}
+
+function isArcadeMode(mode: RoomMode): boolean {
+  return mode === 'scale-duel' || mode === 'emoji-movies';
+}
+
+async function defaultScalePairResolver(
+  packIds: string[],
+  usedKeys: Set<string>,
+): Promise<ScalePair | null> {
+  try {
+    const items = await getWorldScaleItems();
+    const firstPack = packIds[0] ?? 'all';
+    const deck: ScaleDeckId =
+      firstPack === 'population' || firstPack === 'area' || firstPack === 'borders'
+        ? firstPack
+        : 'all';
+    for (let attempt = 0; attempt < 25; attempt += 1) {
+      const pair = createInitialScalePair(items, deck);
+      if (!pair) return null;
+      const key = `scale:${[pair.anchor.id, pair.challenger.id].sort().join('::')}`;
+      if (!usedKeys.has(key) || attempt >= 20) {
+        usedKeys.add(key);
+        return pair;
+      }
+    }
+    return createInitialScalePair(items, deck);
+  } catch {
+    return null;
+  }
+}
+
+async function defaultEmojiPuzzleResolver(
+  packIds: string[],
+  usedKeys: Set<string>,
+): Promise<EmojiMoviePuzzle | null> {
+  const firstPack = packIds[0] ?? 'all';
+  const scoped = EMOJI_MOVIES_CATALOG.filter((item) => {
+    if (firstPack === 'bollywood') return item.era.toLowerCase() === 'bollywood';
+    if (firstPack === 'global') return item.era.toLowerCase() !== 'bollywood';
+    return true;
+  });
+  const pool = scoped.length > 0 ? scoped : EMOJI_MOVIES_CATALOG;
+  if (pool.length === 0) return null;
+
+  const unused = pool.filter((item) => !usedKeys.has(`emoji:${item.id}`));
+  const candidates = unused.length > 0 ? unused : pool;
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+  if (!chosen) return null;
+  usedKeys.add(`emoji:${chosen.id}`);
+  return chosen;
 }
 
 function normalizeSnippetOrigin(raw?: string): SnippetOrigin {
@@ -179,6 +271,59 @@ function buildPublicState(room: InternalRoom, now: number): PublicRoomState {
       ? room.currentRoundData.artistChoices.map((c) => c.label)
       : null;
 
+  let scaleRound: ScaleDuelPublicRound | null = null;
+  if (
+    room.mode === 'scale-duel' &&
+    room.currentScalePair &&
+    room.phase !== 'lobby' &&
+    room.phase !== 'finished'
+  ) {
+    const { anchor, challenger } = room.currentScalePair;
+    const winnerSide: 'left' | 'right' | 'tie' =
+      anchor.value === challenger.value
+        ? 'tie'
+        : anchor.value > challenger.value
+          ? 'left'
+          : 'right';
+    scaleRound = {
+      metricId: anchor.metricId,
+      unit: anchor.unit,
+      deckLabel: SCALE_DECK_LABELS[anchor.deck] ?? 'World Stat Duel',
+      left: {
+        id: anchor.id,
+        label: anchor.label,
+        subtitle: anchor.subtitle,
+        value: showRevealed ? anchor.value : undefined,
+      },
+      right: {
+        id: challenger.id,
+        label: challenger.label,
+        subtitle: challenger.subtitle,
+        value: showRevealed ? challenger.value : undefined,
+      },
+      winnerSide: showRevealed ? winnerSide : undefined,
+    };
+  }
+
+  let emojiRound: EmojiMoviePublicRound | null = null;
+  if (
+    room.mode === 'emoji-movies' &&
+    room.currentEmojiPuzzle &&
+    room.phase !== 'lobby' &&
+    room.phase !== 'finished'
+  ) {
+    const hintUnlocked = room.stepIndex >= 1 || showRevealed;
+    emojiRound = {
+      id: room.currentEmojiPuzzle.id,
+      emojis: room.currentEmojiPuzzle.emojis,
+      era: room.currentEmojiPuzzle.era,
+      year: room.currentEmojiPuzzle.year,
+      hintUnlocked,
+      hint: hintUnlocked ? room.currentEmojiPuzzle.hint : undefined,
+      revealedTitle: showRevealed ? room.currentEmojiPuzzle.title : undefined,
+    };
+  }
+
   return {
     code: room.code,
     isPublic: room.isPublic,
@@ -201,6 +346,8 @@ function buildPublicState(room: InternalRoom, now: number): PublicRoomState {
     buzzedPlayerId: room.buzzedPlayerId,
     artistChoices,
     timelineAnchor: room.mode === 'song-timeline' ? room.timelineAnchor : null,
+    scaleRound,
+    emojiRound,
     players,
     revealedTrack: showRevealed ? room.lastRevealedTrack : null,
     notice: room.notice,
@@ -212,6 +359,8 @@ export class RoomManager {
   private readonly playerRoomIndex = new Map<string, string>();
   private readonly nowFn: () => number;
   private readonly trackResolver: RoomTrackResolver;
+  private readonly scalePairResolver: ScalePairResolver;
+  private readonly emojiPuzzleResolver: EmojiPuzzleResolver;
   private readonly onRoomUpdate?: (
     roomCode: string,
     state: PublicRoomState,
@@ -222,6 +371,8 @@ export class RoomManager {
   constructor(options: RoomManagerOptions = {}) {
     this.nowFn = options.nowFn ?? (() => Date.now());
     this.trackResolver = options.trackResolver ?? resolveNextRoundTrack;
+    this.scalePairResolver = options.scalePairResolver ?? defaultScalePairResolver;
+    this.emojiPuzzleResolver = options.emojiPuzzleResolver ?? defaultEmojiPuzzleResolver;
     this.onRoomUpdate = options.onRoomUpdate;
     this.onPlayerMessage = options.onPlayerMessage;
   }
@@ -422,6 +573,8 @@ export class RoomManager {
       currentRoundData: null,
       lastRevealedTrack: null,
       timelineAnchor: null,
+      currentScalePair: null,
+      currentEmojiPuzzle: null,
       notice: null,
       players: new Map(),
       activeTimer: null,
@@ -657,7 +810,7 @@ export class RoomManager {
     }
 
     const hasBuiltinPack = room.packIds.some((id) => !id.startsWith('custom:'));
-    const onlyCustom = room.packIds.length > 0 && !hasBuiltinPack;
+    const onlyCustom = !isArcadeMode(room.mode) && room.packIds.length > 0 && !hasBuiltinPack;
     const availableCustomCount = onlyCustom ? room.customTracks.length : room.roundCount;
     room.totalRounds = Math.max(1, Math.min(room.roundCount, availableCustomCount || room.roundCount));
 
@@ -949,6 +1102,101 @@ export class RoomManager {
     this.checkTimelineCompletion(room);
   }
 
+  submitScaleChoice(playerId: string, roundIndex: number, side: 'left' | 'right'): void {
+    const room = this.getRoomForPlayer(playerId);
+    if (
+      !room ||
+      room.mode !== 'scale-duel' ||
+      room.phase !== 'playing' ||
+      room.currentRound !== roundIndex ||
+      !room.currentScalePair
+    ) {
+      return;
+    }
+
+    const player = room.players.get(playerId);
+    if (!player || !player.connected || player.pendingScaleSide !== undefined) return;
+
+    this.touchIdleTimer(room);
+    player.pendingScaleSide = side;
+    player.pendingScaleSubmittedAt = this.nowFn();
+    player.stepGuessed = true;
+    player.roundStatus = 'ready';
+
+    this.sendDirect(playerId, {
+      type: 'guess_feedback',
+      roundIndex,
+      status: 'skipped',
+      message: 'Pick locked! Waiting on other players before reveal...',
+      pointsAwarded: 0,
+    });
+
+    this.checkScaleDuelCompletion(room);
+  }
+
+  submitEmojiGuess(playerId: string, roundIndex: number, guessRaw: string): void {
+    const room = this.getRoomForPlayer(playerId);
+    if (
+      !room ||
+      room.mode !== 'emoji-movies' ||
+      room.phase !== 'playing' ||
+      room.currentRound !== roundIndex ||
+      !room.currentEmojiPuzzle
+    ) {
+      return;
+    }
+
+    const player = room.players.get(playerId);
+    if (!player || !player.connected) return;
+    if (player.roundStatus === 'solved' || player.roundStatus === 'locked-out') return;
+
+    this.touchIdleTimer(room);
+    const now = this.nowFn();
+    const isCorrect = evaluateEmojiMovieGuess(guessRaw, room.currentEmojiPuzzle);
+
+    if (isCorrect) {
+      const base = room.stepIndex === 0 ? 300 : 175;
+      const speedBonus =
+        room.stepTimerSec > 0 && room.phaseEndsAt
+          ? Math.round(
+              Math.max(0, Math.min(1, (room.phaseEndsAt - now) / (room.stepTimerSec * 1000))) * 75,
+            )
+          : 0;
+      const pts = base + speedBonus;
+      player.score += pts;
+      player.roundPointsDelta = pts;
+      player.roundStatus = 'solved';
+      player.stepGuessed = true;
+
+      this.sendDirect(playerId, {
+        type: 'guess_feedback',
+        roundIndex,
+        status: 'correct',
+        message: `Spot on! +${pts} pts`,
+        pointsAwarded: pts,
+      });
+
+      const connectedPlayers = [...room.players.values()].filter((p) => p.connected);
+      if (connectedPlayers.every((p) => p.roundStatus === 'solved')) {
+        this.enterRoundReveal(room);
+        return;
+      }
+      this.broadcastRoom(room);
+      return;
+    }
+
+    this.sendDirect(playerId, {
+      type: 'guess_feedback',
+      roundIndex,
+      status: 'wrong',
+      message:
+        room.stepIndex === 0
+          ? 'Not quite! Keep guessing or tap Skip to vote for a Hint.'
+          : 'Not quite! Try another title.',
+      pointsAwarded: 0,
+    });
+  }
+
   playerSkip(playerId: string, roundIndex: number): void {
     const room = this.getRoomForPlayer(playerId);
     if (!room || room.currentRound !== roundIndex || room.phase !== 'playing') return;
@@ -959,6 +1207,23 @@ export class RoomManager {
     this.touchIdleTimer(room);
 
     if (room.mode === 'classic-sync' || room.mode === 'buzz-in' || room.mode === 'artist-blitz') {
+      if (player.stepGuessed) return;
+      player.stepGuessed = true;
+      player.roundStatus = 'skipped';
+      this.maybeAdvanceSyncStep(room);
+      return;
+    }
+
+    if (room.mode === 'scale-duel') {
+      if (player.pendingScaleSide !== undefined) return;
+      player.pendingScaleSide = null;
+      player.stepGuessed = true;
+      player.roundStatus = 'skipped';
+      this.checkScaleDuelCompletion(room);
+      return;
+    }
+
+    if (room.mode === 'emoji-movies') {
       if (player.stepGuessed) return;
       player.stepGuessed = true;
       player.roundStatus = 'skipped';
@@ -1063,7 +1328,7 @@ export class RoomManager {
       return;
     }
 
-    if (room.mode === 'speed-race' || room.mode === 'song-timeline') {
+    if (room.mode === 'speed-race' || room.mode === 'song-timeline' || room.mode === 'scale-duel') {
       room.notice = 'Host skipped ahead to reveal.';
       this.enterRoundReveal(room);
       return;
@@ -1122,6 +1387,8 @@ export class RoomManager {
     room.currentRoundData = null;
     room.lastRevealedTrack = null;
     room.timelineAnchor = null;
+    room.currentScalePair = null;
+    room.currentEmojiPuzzle = null;
     room.notice = null;
 
     for (const [id, player] of room.players.entries()) {
@@ -1136,6 +1403,8 @@ export class RoomManager {
         player.roundPointsDelta = 0;
         player.timelineCards = [];
         player.pendingTimelineCorrect = undefined;
+        player.pendingScaleSide = undefined;
+        player.pendingScaleSubmittedAt = undefined;
       }
     }
 
@@ -1218,6 +1487,14 @@ export class RoomManager {
         this.checkTimelineCompletion(room);
         return;
       }
+      if (room.mode === 'scale-duel') {
+        this.checkScaleDuelCompletion(room);
+        return;
+      }
+      if (room.mode === 'emoji-movies') {
+        this.maybeAdvanceSyncStep(room);
+        return;
+      }
       if (room.mode === 'speed-race') {
         this.checkRaceCompletion(room);
         return;
@@ -1269,6 +1546,8 @@ export class RoomManager {
     room.buzzedPlayerId = null;
     room.currentRoundData = null;
     room.lastRevealedTrack = null;
+    room.currentScalePair = null;
+    room.currentEmojiPuzzle = null;
 
     for (const player of room.players.values()) {
       player.roundStatus = 'idle';
@@ -1276,6 +1555,34 @@ export class RoomManager {
       player.stepGuessed = false;
       player.roundPointsDelta = 0;
       player.pendingTimelineCorrect = undefined;
+      player.pendingScaleSide = undefined;
+      player.pendingScaleSubmittedAt = undefined;
+    }
+
+    if (room.mode === 'scale-duel') {
+      const pair = await this.scalePairResolver(room.packIds, room.usedTrackKeys);
+      if (!this.rooms.has(room.code) || room.roundGeneration !== gen) return;
+      if (!pair) {
+        room.notice = 'Could not load country duel stats for this round; skipping ahead.';
+        await this.advanceFromReveal(room);
+        return;
+      }
+      room.currentScalePair = pair;
+      this.enterPlayingPhase(room);
+      return;
+    }
+
+    if (room.mode === 'emoji-movies') {
+      const puzzle = await this.emojiPuzzleResolver(room.packIds, room.usedTrackKeys);
+      if (!this.rooms.has(room.code) || room.roundGeneration !== gen) return;
+      if (!puzzle) {
+        room.notice = 'Could not load an emoji movie puzzle for this round; skipping ahead.';
+        await this.advanceFromReveal(room);
+        return;
+      }
+      room.currentEmojiPuzzle = puzzle;
+      this.enterPlayingPhase(room);
+      return;
     }
 
     this.broadcastRoom(room);
@@ -1322,7 +1629,7 @@ export class RoomManager {
 
   private enterPlayingPhase(room: InternalRoom): void {
     this.clearActiveTimer(room);
-    if (!room.currentRoundData) return;
+    if (!room.currentRoundData && !room.currentScalePair && !room.currentEmojiPuzzle) return;
 
     room.phase = 'playing';
     room.stepIndex = 0;
@@ -1382,9 +1689,9 @@ export class RoomManager {
 
   private advanceStepOrReveal(room: InternalRoom): void {
     const maxSteps =
-      room.mode === 'artist-blitz'
+      room.mode === 'artist-blitz' || room.mode === 'emoji-movies'
         ? 2
-        : room.mode === 'song-timeline'
+        : room.mode === 'song-timeline' || room.mode === 'scale-duel'
           ? 1
           : TOTAL_STEPS;
 
@@ -1419,6 +1726,18 @@ export class RoomManager {
       return;
     }
     this.maybeAdvanceSyncStep(room);
+  }
+
+  private checkScaleDuelCompletion(room: InternalRoom): void {
+    const connected = [...room.players.values()].filter((p) => p.connected);
+    if (
+      connected.length > 0 &&
+      connected.every((p) => p.pendingScaleSide !== undefined)
+    ) {
+      this.enterRoundReveal(room);
+      return;
+    }
+    this.broadcastRoom(room);
   }
 
   private checkTimelineCompletion(room: InternalRoom): void {
@@ -1535,6 +1854,48 @@ export class RoomManager {
           player.roundPointsDelta = 0;
         }
         player.pendingTimelineCorrect = undefined;
+      }
+    }
+
+    if (room.mode === 'scale-duel' && room.currentScalePair) {
+      const { anchor: left, challenger: right } = room.currentScalePair;
+      const winnerSide: 'left' | 'right' | 'tie' =
+        left.value === right.value ? 'tie' : left.value > right.value ? 'left' : 'right';
+      const stepDurationMs = room.stepTimerSec > 0 ? room.stepTimerSec * 1000 : 0;
+
+      for (const player of room.players.values()) {
+        const picked = player.pendingScaleSide;
+        const won =
+          (picked === 'left' || picked === 'right') &&
+          (winnerSide === 'tie' || picked === winnerSide);
+        if (won) {
+          let bonus = 0;
+          if (stepDurationMs > 0 && room.phaseEndsAt && player.pendingScaleSubmittedAt) {
+            const ratio = Math.max(
+              0,
+              Math.min(1, (room.phaseEndsAt - player.pendingScaleSubmittedAt) / stepDurationMs),
+            );
+            bonus = Math.round(ratio * 50);
+          }
+          const pts = 200 + bonus;
+          player.score += pts;
+          player.roundPointsDelta = pts;
+          player.roundStatus = 'solved';
+        } else if (player.connected) {
+          player.roundStatus = 'wrong';
+          player.roundPointsDelta = 0;
+        }
+        player.pendingScaleSide = undefined;
+        player.pendingScaleSubmittedAt = undefined;
+      }
+    }
+
+    if (room.mode === 'emoji-movies') {
+      for (const player of room.players.values()) {
+        if (player.connected && player.roundStatus !== 'solved') {
+          player.roundStatus = 'wrong';
+          player.roundPointsDelta = 0;
+        }
       }
     }
 

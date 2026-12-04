@@ -5,7 +5,35 @@ export type RoomMode =
   | 'speed-race'
   | 'buzz-in'
   | 'artist-blitz'
-  | 'song-timeline';
+  | 'song-timeline'
+  | 'scale-duel'
+  | 'emoji-movies';
+
+export interface ScaleDuelPublicSide {
+  id: string;
+  label: string;
+  subtitle: string;
+  value?: number;
+}
+
+export interface ScaleDuelPublicRound {
+  metricId: string;
+  unit: string;
+  deckLabel: string;
+  left: ScaleDuelPublicSide;
+  right: ScaleDuelPublicSide;
+  winnerSide?: 'left' | 'right' | 'tie';
+}
+
+export interface EmojiMoviePublicRound {
+  id: string;
+  emojis: string;
+  era: string;
+  year: number;
+  hintUnlocked: boolean;
+  hint?: string;
+  revealedTitle?: string;
+}
 
 export type TeamId = 'cyan' | 'amber';
 
@@ -111,6 +139,8 @@ export interface PublicRoomState {
   buzzedPlayerId: string | null;
   artistChoices: string[] | null;
   timelineAnchor: TimelineCardItem | null;
+  scaleRound: ScaleDuelPublicRound | null;
+  emojiRound: EmojiMoviePublicRound | null;
   players: PublicRoomPlayer[];
   revealedTrack: RevealedTrackInfo | null;
   notice: string | null;
@@ -146,6 +176,8 @@ export type ClientWsMessage =
   | { type: 'submit_guess'; roundIndex: number; candidate: GuessSubmissionCandidate }
   | { type: 'submit_artist_choice'; roundIndex: number; choiceIndex: number }
   | { type: 'submit_timeline_slot'; roundIndex: number; slotIndex: number }
+  | { type: 'submit_scale_choice'; roundIndex: number; side: 'left' | 'right' }
+  | { type: 'submit_emoji_guess'; roundIndex: number; guess: string }
   | { type: 'switch_team'; team: TeamId }
   | { type: 'player_skip'; roundIndex: number }
   | { type: 'host_force_skip'; roundIndex: number }
