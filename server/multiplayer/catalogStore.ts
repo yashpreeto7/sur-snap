@@ -19,6 +19,7 @@ export const PACK_TRACKS: Record<PackCategory, CatalogTrack[]> = {
   'desi-pop': loadPackJson<CatalogTrack[]>('../../src/data/packs/desi-pop.json'),
   punjabi: loadPackJson<CatalogTrack[]>('../../src/data/packs/punjabi.json'),
   'dhh-indie': loadPackJson<CatalogTrack[]>('../../src/data/packs/dhh-indie.json'),
+  'foreign-hits': loadPackJson<CatalogTrack[]>('../../src/data/packs/foreign-hits.json'),
 };
 
 export const TRACK_CATALOG: CatalogTrack[] = BUILTIN_PACK_IDS.flatMap((id) => PACK_TRACKS[id]);

@@ -50,3 +50,6 @@ lerna-debug.log*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Runtime server vote cache
+server/data/

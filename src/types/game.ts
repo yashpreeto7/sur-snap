@@ -50,7 +50,8 @@ export type CategoryId =
   | 'modern-bollywood'
   | 'desi-pop'
   | 'punjabi'
-  | 'dhh-indie';
+  | 'dhh-indie'
+  | 'foreign-hits';
 
 export interface CategoryMeta {
   id: CategoryId;
@@ -68,7 +69,8 @@ export type AppMode =
   | 'timeline'
   | 'artist-snap'
   | 'scale-duel'
-  | 'emoji-movies';
+  | 'emoji-movies'
+  | 'save-one';
 
 export interface CatalogTrack {
   id: number;

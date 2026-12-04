@@ -13,6 +13,7 @@ const FOOTER_GAMES: Array<{ id: AppMode; label: string }> = [
   { id: 'artist-snap', label: 'Artist Blitz' },
   { id: 'scale-duel', label: 'Scale Duel' },
   { id: 'emoji-movies', label: 'Cinema Emoji' },
+  { id: 'save-one', label: 'Save One' },
 ];
 
 export function StudioFooter({
@@ -62,3 +63,4 @@ export function StudioFooter({
     </footer>
   );
 }
+

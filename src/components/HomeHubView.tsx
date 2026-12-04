@@ -14,8 +14,9 @@ interface HomeHubViewProps {
 const QUICK_MIXES: Array<{ label: string; tag: string; packIds: string[] }> = [
   { label: 'Desi Pop + Punjabi', tag: 'Party', packIds: ['desi-pop', 'punjabi'] },
   { label: '90s & 2000s Classics', tag: 'Retro', packIds: ['bollywood-classics', 'old-is-gold'] },
+  { label: 'Global + Desi Mix', tag: 'Mixed', packIds: ['foreign-hits', 'modern-bollywood', 'desi-pop'] },
+  { label: 'Foreign Hits', tag: 'Global', packIds: ['foreign-hits'] },
   { label: 'Desi Hip Hop', tag: 'DHH', packIds: ['dhh-indie'] },
-  { label: 'Modern Bollywood', tag: '2010+', packIds: ['modern-bollywood'] },
 ];
 
 export function HomeHubView({
@@ -93,6 +94,15 @@ export function HomeHubView({
       accent: 'ochre',
       statLabel: emojiBestScore > 0 ? `Best ${emojiBestScore}` : '4 Decks',
     },
+    {
+      num: '07',
+      id: 'save-one',
+      tag: '1980-2025 · Live Votes',
+      title: 'Save One',
+      desc: 'Save 1 game, movie, show, anime, or song per year across decades and settle the Deathmatch bracket.',
+      accent: 'terracotta',
+      statLabel: '8 Decks',
+    },
   ];
 
   return (
@@ -136,18 +146,18 @@ export function HomeHubView({
         <div className="lg:col-span-7 p-5 sm:p-7 flex flex-col justify-between gap-5 bg-espresso/35">
           <div className="flex items-center justify-between pb-3 border-b border-brass-taupe font-mono text-[11px] uppercase tracking-[0.12em] text-clay">
             <span>GAME DIRECTORY</span>
-            <span className="text-sand">06 MODES OPEN</span>
+            <span className="text-sand">07 MODES OPEN</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 my-auto">
-            {games.map((g) => (
+            {games.map((g, idx) => (
               <button
                 key={g.id}
                 type="button"
                 onClick={() => onLaunchMode(g.id)}
                 className={`analog-btn group text-left p-4 sm:p-5 border border-brass-taupe bg-mahogany hover:bg-umber flex flex-col justify-between gap-4 cursor-pointer ${
                   g.accent === 'terracotta' ? 'hover:border-terracotta' : 'hover:border-ochre'
-                }`}
+                } ${games.length % 2 === 1 && idx === games.length - 1 ? 'md:col-span-2' : ''}`}
               >
                 <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.1em]">
                   <span

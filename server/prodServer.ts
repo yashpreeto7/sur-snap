@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { handleSaveOneVotesRequest } from './arcade/saveOneVotesHandler.ts';
 import { handleWorldScaleRequest } from './arcade/worldScaleHandler.ts';
 import { handleImportPlaylistRequest, sendJson } from './importPlaylistHandler.ts';
 import { createMultiplayerRuntime } from './multiplayer/wsServer.ts';
@@ -91,6 +92,11 @@ async function routeRequest(req: IncomingMessage, res: ServerResponse): Promise<
 
   if (pathname === '/api/arcade/world-scale') {
     await handleWorldScaleRequest(req, res);
+    return;
+  }
+
+  if (pathname === '/api/save-one/votes' || pathname === '/api/save-one/vote') {
+    await handleSaveOneVotesRequest(req, res, parsedUrl);
     return;
   }
 

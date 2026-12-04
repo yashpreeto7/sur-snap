@@ -11,6 +11,7 @@ export const BUILTIN_PACK_IDS: readonly PackCategory[] = [
   'desi-pop',
   'punjabi',
   'dhh-indie',
+  'foreign-hits',
 ];
 
 const BUILTIN_PACK_SET = new Set<string>(BUILTIN_PACK_IDS);

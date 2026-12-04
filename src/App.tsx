@@ -33,6 +33,9 @@ const ScaleDuelView = lazy(() =>
 const EmojiMoviesView = lazy(() =>
   import('./components/arcade/EmojiMoviesView').then((m) => ({ default: m.EmojiMoviesView })),
 );
+const SaveOneView = lazy(() =>
+  import('./components/arcade/SaveOneView').then((m) => ({ default: m.SaveOneView })),
+);
 import { BUILTIN_PACK_COUNTS, CATEGORIES } from './data/categories';
 import {
   getCachedCatalogTracks,
@@ -1500,6 +1503,19 @@ export function App() {
               }
             >
               <EmojiMoviesView onBackHome={() => switchAppMode('home')} />
+            </Suspense>
+          ) : appMode === 'save-one' ? (
+            <Suspense
+              fallback={
+                <div className="py-16 text-center font-mono text-xs text-sand">
+                  Loading Save One Studio...
+                </div>
+              }
+            >
+              <SaveOneView
+                audioEngine={arcadeEngine}
+                onBackHome={() => switchAppMode('home')}
+              />
             </Suspense>
           ) : appMode === 'multiplayer' ? (
             mpRoom ? (

@@ -25,6 +25,7 @@ const NAV_ITEMS: Array<{ id: AppMode; label: string }> = [
   { id: 'artist-snap', label: 'Artist Blitz' },
   { id: 'scale-duel', label: 'Scale Duel' },
   { id: 'emoji-movies', label: 'Emoji Quiz' },
+  { id: 'save-one', label: 'Save One' },
 ];
 
 export function StudioHeaderNav({

@@ -85,7 +85,7 @@ export function HelpDialog({ open, onClose }: HelpDialogProps) {
         </div>
 
         <div className="space-y-3 text-sm text-sand leading-relaxed">
-          <p>Identify each Indian music track in the shortest audio slice:</p>
+          <p>Identify each Bollywood, Desi, or Global music track in the shortest audio slice:</p>
           <ul className="space-y-2 text-xs text-sand">
             <li className="flex items-start gap-2.5 bg-espresso p-3 border border-brass-taupe">
               <span className="px-1.5 py-0.5 bg-terracotta text-cream font-mono font-bold shrink-0">

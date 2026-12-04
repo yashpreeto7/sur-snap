@@ -3,10 +3,10 @@ import type { CategoryId, CategoryMeta } from '../types/game.ts';
 export const CATEGORIES: CategoryMeta[] = [
   {
     "id": "all-india",
-    "name": "All India Mix",
+    "name": "All Songs Mix",
     "shortTag": "ALL",
-    "subtitle": "Full catalog",
-    "tagline": "Every era and genre shuffled together",
+    "subtitle": "Full 10k catalog",
+    "tagline": "Bollywood, Desi, DHH, Punjabi and Global hits shuffled together",
     "accent": "#ff6b42"
   },
   {
@@ -56,15 +56,24 @@ export const CATEGORIES: CategoryMeta[] = [
     "subtitle": "DHH bangers",
     "tagline": "Desi hip-hop hits, bars, cyphers & underground anthems",
     "accent": "#06b6d4"
+  },
+  {
+    "id": "foreign-hits",
+    "name": "Foreign / Global Hits",
+    "shortTag": "GLB",
+    "subtitle": "Worldwide top hits",
+    "tagline": "80s-present global pop, hip-hop, rock and viral international anthems",
+    "accent": "#d96b43"
   }
 ];
 
 export const BUILTIN_PACK_COUNTS: Record<CategoryId, number> = {
-  "all-india": 3687,
-  "old-is-gold": 434,
-  "bollywood-classics": 490,
-  "modern-bollywood": 956,
-  "desi-pop": 444,
+  "all-india": 10095,
+  "old-is-gold": 1050,
+  "bollywood-classics": 1550,
+  "modern-bollywood": 2500,
+  "desi-pop": 1400,
   "punjabi": 845,
-  "dhh-indie": 518
+  "dhh-indie": 850,
+  "foreign-hits": 1900
 };

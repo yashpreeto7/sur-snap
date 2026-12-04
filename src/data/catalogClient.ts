@@ -25,6 +25,8 @@ async function importPackModule(cat: PackCategory): Promise<CatalogTrack[]> {
       return (await import('./packs/punjabi.json')).default as CatalogTrack[];
     case 'dhh-indie':
       return (await import('./packs/dhh-indie.json')).default as CatalogTrack[];
+    case 'foreign-hits':
+      return (await import('./packs/foreign-hits.json')).default as CatalogTrack[];
     default: {
       const exhaustive: never = cat;
       throw new Error(`Unknown pack category: ${String(exhaustive)}`);
