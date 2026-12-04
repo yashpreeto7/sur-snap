@@ -6,6 +6,7 @@ import test from 'node:test';
 import { PACK_TRACKS, TRACK_CATALOG } from '../../server/multiplayer/catalogStore.ts';
 import { createSaveOneVoteStore } from '../../server/arcade/saveOneVotesHandler.ts';
 import type { CatalogTrack } from '../types/game.ts';
+import { isVerifiedMediaThemeMatch } from './saveOneThemeMatcher.ts';
 import {
   buildMusicYearBuckets,
   computeOptionPercentages,
@@ -143,5 +144,51 @@ test('Save One external JSON decks cover >= 35 years each with exact release yea
       }
     }
   }
+});
+
+test('isVerifiedMediaThemeMatch accepts authentic OST matches and rejects karaoke/covers/old years', () => {
+  assert.equal(
+    isVerifiedMediaThemeMatch('Om Shanti Om', 2007, 'movies', {
+      trackId: 101,
+      trackName: 'Deewangi Deewangi',
+      artistName: 'Vishal-Shekhar',
+      collectionName: 'Om Shanti Om (Original Motion Picture Soundtrack)',
+      releaseDate: '2007-09-18',
+    }, { isBollywood: true }),
+    true,
+  );
+
+  assert.equal(
+    isVerifiedMediaThemeMatch('Halo 3', 2007, 'games', {
+      trackId: 102,
+      trackName: 'Finish the Fight',
+      artistName: "Martin O'Donnell",
+      collectionName: 'Halo 3 (Original Soundtrack)',
+      releaseDate: '2007-11-20',
+    }),
+    true,
+  );
+
+  // Reject karaoke / 8-bit cover spam and old mismatched releases
+  assert.equal(
+    isVerifiedMediaThemeMatch('Halo 3', 2007, 'games', {
+      trackId: 103,
+      trackName: 'Halo 3 Theme (8-Bit Cover)',
+      artistName: 'Random Channel',
+      collectionName: '8-Bit Video Game Covers',
+      releaseDate: '2019-01-01',
+    }),
+    false,
+  );
+  assert.equal(
+    isVerifiedMediaThemeMatch('Interstellar', 2014, 'movies', {
+      trackId: 104,
+      trackName: 'Interstellar Travel',
+      artistName: 'Old Synth',
+      collectionName: 'Interstellar',
+      releaseDate: '1999-01-01',
+    }),
+    false,
+  );
 });
 

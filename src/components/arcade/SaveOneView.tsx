@@ -14,6 +14,7 @@ import {
   Swords,
   Trophy,
   Tv,
+  Volume2,
 } from 'lucide-react';
 import {
   fetchSaveOneVotes,
@@ -21,7 +22,7 @@ import {
   submitSaveOneVote,
 } from '../../data/saveOneClient';
 import type { AudioEngine } from '../../services/audioEngine';
-import { resolveTrackPreview } from '../../services/itunes';
+import { resolveTrackPreview, resolveVerifiedMediaTheme } from '../../services/itunes';
 import type {
   DeathmatchMatch,
   SaveOneDeckId,
@@ -75,8 +76,13 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
   const [stage, setStage] = useState<StageMode>('setup');
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
-  const [playingTrackId, setPlayingTrackId] = useState<number | null>(null);
-  const [loadingAudioId, setLoadingAudioId] = useState<number | null>(null);
+  // Focused card + audio preview state (clicking poster focuses + plays theme; Save button votes)
+  const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
+  const [playingItemId, setPlayingItemId] = useState<string | null>(null);
+  const [loadingAudioItemId, setLoadingAudioItemId] = useState<string | null>(null);
+  const [noThemeItemIds, setNoThemeItemIds] = useState<Record<string, boolean>>({});
+  const [nowPlayingLabel, setNowPlayingLabel] = useState<string | null>(null);
+
   const previewAbortRef = useRef<AbortController | null>(null);
   const autoAdvanceTimerRef = useRef<number | null>(null);
 
@@ -106,8 +112,9 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
     previewAbortRef.current?.abort();
     previewAbortRef.current = null;
     audioEngine.stop();
-    setPlayingTrackId(null);
-    setLoadingAudioId(null);
+    setPlayingItemId(null);
+    setLoadingAudioItemId(null);
+    setNowPlayingLabel(null);
   }, [audioEngine]);
 
   useEffect(() => {
@@ -125,6 +132,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
         setTotalDeckVotes(voteRes.totalVotes);
         setYearIdx(0);
         setPicksByYear({});
+        setFocusedItemId(null);
         setDmMatches([]);
         setDmMatchIdx(0);
         setChampion(null);
@@ -164,6 +172,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
   const advanceYear = useCallback(() => {
     clearAutoAdvance();
     stopAudioPreview();
+    setFocusedItemId(null);
     if (yearIdx + 1 < buckets.length) {
       setYearIdx((prev) => prev + 1);
     } else {
@@ -171,15 +180,97 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
     }
   }, [buckets.length, clearAutoAdvance, stopAudioPreview, yearIdx]);
 
-  const handleSelectOption = useCallback(
+  const handleToggleAndFocusAudio = useCallback(
+    async (item: SaveOneItem) => {
+      setFocusedItemId(item.id);
+
+      if (playingItemId === item.id || loadingAudioItemId === item.id) {
+        stopAudioPreview();
+        return;
+      }
+
+      if (noThemeItemIds[item.id]) {
+        stopAudioPreview();
+        return;
+      }
+
+      stopAudioPreview();
+      const controller = new AbortController();
+      previewAbortRef.current = controller;
+      setLoadingAudioItemId(item.id);
+
+      try {
+        const resolved = item.trackId
+          ? await resolveTrackPreview(
+              item.trackId,
+              item.fallbackQuery ?? `${item.title} ${item.subtitle}`,
+              controller.signal,
+            )
+          : await resolveVerifiedMediaTheme(
+              item.id,
+              item.title,
+              item.year,
+              activeDeck.group,
+              deckId === 'movies-bollywood',
+              controller.signal,
+            );
+
+        if (controller.signal.aborted) return;
+
+        if (!resolved || !resolved.previewUrl) {
+          setLoadingAudioItemId(null);
+          setNoThemeItemIds((prev) => ({ ...prev, [item.id]: true }));
+          return;
+        }
+
+        const buf = await audioEngine.loadBuffer(resolved.previewUrl, controller.signal);
+        if (controller.signal.aborted) return;
+
+        const startAt = buf.duration > 18 ? 10 : 0;
+        const endAt = Math.min(buf.duration, startAt + 15);
+        setPlayingItemId(item.id);
+        setLoadingAudioItemId(null);
+        setNowPlayingLabel(`${resolved.trackName} (${resolved.artistName})`);
+        void audioEngine.playSnippet(
+          buf,
+          endAt,
+          () => {},
+          () => {
+            setPlayingItemId(null);
+            setNowPlayingLabel(null);
+          },
+          startAt,
+        );
+      } catch {
+        if (!controller.signal.aborted) {
+          setLoadingAudioItemId(null);
+          setPlayingItemId(null);
+          setNowPlayingLabel(null);
+          setNoThemeItemIds((prev) => ({ ...prev, [item.id]: true }));
+        }
+      }
+    },
+    [
+      activeDeck.group,
+      audioEngine,
+      deckId,
+      loadingAudioItemId,
+      noThemeItemIds,
+      playingItemId,
+      stopAudioPreview,
+    ],
+  );
+
+  const handleSaveVote = useCallback(
     async (item: SaveOneItem) => {
       if (!currentBucket || stage !== 'picking') return;
       const targetYear = currentBucket.year;
 
-      // Enforce strictly 1 vote per year inside this run (clicking again does nothing)
+      // Enforce strictly 1 vote per year
       if (picksByYear[targetYear]) return;
 
       clearAutoAdvance();
+      setFocusedItemId(item.id);
       setPicksByYear((prev) => ({ ...prev, [targetYear]: item }));
 
       const serverRes = await submitSaveOneVote(deckId, targetYear, item.id);
@@ -204,6 +295,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
       autoAdvanceTimerRef.current = window.setTimeout(() => {
         autoAdvanceTimerRef.current = null;
         stopAudioPreview();
+        setFocusedItemId(null);
         if (yearIdx + 1 < buckets.length) {
           setYearIdx((prev) => prev + 1);
         } else {
@@ -223,48 +315,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
     ],
   );
 
-  const handleTogglePreview = async (item: SaveOneItem) => {
-    if (!item.trackId) return;
-    if (playingTrackId === item.trackId) {
-      stopAudioPreview();
-      return;
-    }
-
-    stopAudioPreview();
-    const controller = new AbortController();
-    previewAbortRef.current = controller;
-    setLoadingAudioId(item.trackId);
-
-    try {
-      const resolved = await resolveTrackPreview(
-        item.trackId,
-        item.fallbackQuery ?? `${item.title} ${item.subtitle}`,
-        controller.signal,
-      );
-      if (controller.signal.aborted) return;
-      const buf = await audioEngine.loadBuffer(resolved.previewUrl, controller.signal);
-      if (controller.signal.aborted) return;
-
-      const startAt = buf.duration > 18 ? 10 : 0;
-      const endAt = Math.min(buf.duration, startAt + 15);
-      setPlayingTrackId(item.trackId);
-      setLoadingAudioId(null);
-      void audioEngine.playSnippet(
-        buf,
-        endAt,
-        () => {},
-        () => setPlayingTrackId(null),
-        startAt,
-      );
-    } catch {
-      if (!controller.signal.aborted) {
-        setLoadingAudioId(null);
-        setPlayingTrackId(null);
-      }
-    }
-  };
-
-  // Keyboard shortcuts while actively picking: 1-8 chooses, Space/Enter advances
+  // Keyboard shortcuts while actively picking: 1-8 focus/play poster; Enter/S saves focused; Space toggles next when voted
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (stage !== 'picking' || !currentBucket) return;
@@ -278,10 +329,19 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
 
       const alreadyPicked = Boolean(picksByYear[currentBucket.year]);
       const num = Number(e.key);
-      if (!alreadyPicked && num >= 1 && num <= currentBucket.items.length) {
+      if (num >= 1 && num <= currentBucket.items.length) {
         e.preventDefault();
         const item = currentBucket.items[num - 1];
-        if (item) void handleSelectOption(item);
+        if (item) void handleToggleAndFocusAudio(item);
+        return;
+      }
+
+      if (!alreadyPicked && e.key === 'Enter' && focusedItemId) {
+        const focused = currentBucket.items.find((i) => i.id === focusedItemId);
+        if (focused) {
+          e.preventDefault();
+          void handleSaveVote(focused);
+        }
         return;
       }
 
@@ -293,7 +353,15 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [advanceYear, currentBucket, handleSelectOption, picksByYear, stage]);
+  }, [
+    advanceYear,
+    currentBucket,
+    focusedItemId,
+    handleSaveVote,
+    handleToggleAndFocusAudio,
+    picksByYear,
+    stage,
+  ]);
 
   const savedOrderedList = useMemo(
     () =>
@@ -309,6 +377,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
     stopAudioPreview();
     setYearIdx(0);
     setPicksByYear({});
+    setFocusedItemId(null);
     setDmMatches([]);
     setDmMatchIdx(0);
     setChampion(null);
@@ -318,6 +387,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
   const handleStartDeathmatch = () => {
     clearAutoAdvance();
     stopAudioPreview();
+    setFocusedItemId(null);
     if (savedOrderedList.length === 0) return;
     if (savedOrderedList.length === 1) {
       setChampion(savedOrderedList[0]!);
@@ -334,6 +404,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
 
   const handlePickDeathmatchWinner = (chosen: SaveOneItem) => {
     stopAudioPreview();
+    setFocusedItemId(null);
     const updated = dmMatches.map((m, idx) =>
       idx === dmMatchIdx ? { ...m, winnerId: chosen.id } : m,
     );
@@ -365,7 +436,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
     const cols = Math.min(6, Math.max(3, Math.ceil(Math.sqrt(savedOrderedList.length))));
     const rows = Math.ceil(savedOrderedList.length / cols);
     const cellW = 190;
-    const cellH = 88;
+    const cellH = 76;
     const padX = 36;
     const headerH = 92;
     const width = padX * 2 + cols * cellW + (cols - 1) * 12;
@@ -412,12 +483,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
       ctx.fillStyle = '#F3ECE1';
       ctx.font = 'bold 13px sans-serif';
       const titleLine = item.title.length > 22 ? `${item.title.slice(0, 21)}...` : item.title;
-      ctx.fillText(titleLine, x + 10, y + 46);
-
-      ctx.fillStyle = '#B8AA99';
-      ctx.font = '11px sans-serif';
-      const subLine = item.subtitle.length > 25 ? `${item.subtitle.slice(0, 24)}...` : item.subtitle;
-      ctx.fillText(subLine, x + 10, y + 68);
+      ctx.fillText(titleLine, x + 10, y + 48);
     });
 
     const link = document.createElement('a');
@@ -429,6 +495,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
   const handleBackToSetup = () => {
     clearAutoAdvance();
     stopAudioPreview();
+    setFocusedItemId(null);
     setStage('setup');
   };
 
@@ -575,7 +642,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
         </div>
       )}
 
-      {/* ZERO-SCROLL ACTIVE PICKING ARENA: ONLY 1 COMPACT HUD BAR + THE CARDS */}
+      {/* ZERO-SCROLL ACTIVE PICKING ARENA: CLICK POSTER -> HEAR THEME -> CLICK SAVE */}
       {stage === 'picking' && currentBucket && (() => {
         const currentPick = picksByYear[currentBucket.year];
         const hasPicked = Boolean(currentPick);
@@ -602,10 +669,16 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
                     {activeDeck.label} · {yearIdx + 1}/{buckets.length}
                   </span>
                 </div>
+                {nowPlayingLabel && (
+                  <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-sm bg-espresso border border-terracotta/55 text-[11px] font-mono text-terracotta-warm truncate max-w-xs">
+                    <Volume2 size={12} aria-hidden="true" />
+                    <span className="truncate">{nowPlayingLabel}</span>
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-2.5 ml-auto">
-                <div className="hidden sm:block w-28 h-1.5 bg-espresso border border-brass-taupe overflow-clip">
+                <div className="hidden sm:block w-24 h-1.5 bg-espresso border border-brass-taupe overflow-clip">
                   <div
                     className="h-full bg-terracotta transition-all duration-300"
                     style={{ width: `${progressPct}%` }}
@@ -641,10 +714,12 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
             <div className={`grid ${activeGridColsClass} gap-3`}>
               {currentBucket.items.map((item, idx) => {
                 const isChosen = currentPick?.id === item.id;
+                const isFocused = focusedItemId === item.id;
+                const isPlayingThis = playingItemId === item.id;
+                const isLoadingAudioThis = loadingAudioItemId === item.id;
+                const hasNoTheme = Boolean(noThemeItemIds[item.id]);
                 const share = currentShareData.shares[item.id] ?? { votes: 0, percent: 0 };
                 const hasBrokenImg = Boolean(failedImages[item.id]);
-                const isPlayingThis = Boolean(item.trackId && playingTrackId === item.trackId);
-                const isLoadingAudioThis = Boolean(item.trackId && loadingAudioId === item.trackId);
 
                 return (
                   <article
@@ -652,21 +727,22 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
                     className={`rounded-sm border bg-mahogany flex flex-col justify-between transition-colors ${
                       isChosen
                         ? 'border-terracotta bg-umber'
-                        : hasPicked
-                          ? 'border-brass-taupe/70 opacity-85'
-                          : 'border-brass-taupe hover:border-bronze'
+                        : isFocused
+                          ? 'border-ochre bg-umber/70'
+                          : hasPicked
+                            ? 'border-brass-taupe/70 opacity-85'
+                            : 'border-brass-taupe hover:border-bronze'
                     }`}
                   >
+                    {/* Poster Button: Clicking poster plays/toggles its soundtrack & highlights the card WITHOUT saving */}
                     <button
                       type="button"
-                      disabled={hasPicked}
-                      aria-disabled={hasPicked}
-                      onClick={() => void handleSelectOption(item)}
-                      className={`w-full text-left flex flex-col flex-1 group focus-visible:outline-2 focus-visible:outline-terracotta ${
-                        hasPicked ? 'cursor-default' : 'cursor-pointer'
-                      }`}
+                      onClick={() => void handleToggleAndFocusAudio(item)}
+                      aria-pressed={isFocused}
+                      aria-label={`Preview ${item.title}`}
+                      className="w-full text-left flex flex-col flex-1 cursor-pointer group focus-visible:outline-2 focus-visible:outline-ochre"
                     >
-                      <div className="w-full h-[clamp(112px,22dvh,188px)] bg-espresso relative overflow-clip border-b border-brass-taupe">
+                      <div className="w-full h-[clamp(104px,20dvh,172px)] bg-espresso relative overflow-clip border-b border-brass-taupe">
                         {item.imageUrl && !hasBrokenImg ? (
                           <img
                             src={item.imageUrl}
@@ -692,24 +768,42 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
                           {idx + 1}
                         </span>
 
-                        {isChosen && (
+                        {isChosen ? (
                           <span className="absolute top-1.5 right-1.5 px-2 py-0.5 rounded-sm bg-terracotta text-espresso font-mono text-[10px] font-bold inline-flex items-center gap-1">
                             <Check size={11} aria-hidden="true" />
                             SAVED
                           </span>
-                        )}
+                        ) : isPlayingThis ? (
+                          <span className="absolute top-1.5 right-1.5 px-2 py-0.5 rounded-sm bg-ochre text-espresso font-mono text-[10px] font-bold inline-flex items-center gap-1">
+                            <Pause size={10} aria-hidden="true" />
+                            PLAYING
+                          </span>
+                        ) : isLoadingAudioThis ? (
+                          <span className="absolute top-1.5 right-1.5 px-2 py-0.5 rounded-sm bg-espresso/95 border border-ochre text-ochre font-mono text-[10px]">
+                            LOADING...
+                          </span>
+                        ) : isFocused && hasNoTheme ? (
+                          <span className="absolute top-1.5 right-1.5 px-2 py-0.5 rounded-sm bg-espresso/95 border border-bronze text-clay font-mono text-[10px]">
+                            NO OST
+                          </span>
+                        ) : item.trackId ? (
+                          <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-sm bg-espresso/85 border border-brass-taupe text-ochre font-mono text-[9px] inline-flex items-center gap-1 opacity-90 group-hover:opacity-100">
+                            <Play size={9} fill="currentColor" aria-hidden="true" />
+                            <span>THEME</span>
+                          </span>
+                        ) : null}
                       </div>
 
                       <div className="p-2.5 flex flex-col gap-0.5 flex-1 min-w-0">
                         <h2 className="text-xs sm:text-sm font-bold text-cream leading-snug line-clamp-2">
                           {item.title}
                         </h2>
-                        {Boolean(item.trackId) && (
+                        {Boolean(item.trackId) && activeDeck.group === 'music' && (
                           <p className="text-[11px] text-sand truncate">{item.subtitle}</p>
                         )}
 
                         {hasPicked && (
-                          <div className="mt-auto pt-1.5 flex flex-col gap-1">
+                          <div className="mt-auto pt-1 flex flex-col gap-1">
                             <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
                               <span
                                 className={
@@ -735,32 +829,27 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
                       </div>
                     </button>
 
-                    {item.trackId && (
-                      <footer className="px-2.5 pb-2.5">
-                        <button
-                          type="button"
-                          onClick={() => void handleTogglePreview(item)}
-                          className={`w-full py-1 px-2 rounded-sm border font-mono text-[10px] uppercase inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                            isPlayingThis
-                              ? 'bg-terracotta border-terracotta text-espresso font-bold'
-                              : 'bg-espresso hover:bg-umber border-brass-taupe text-ochre'
-                          }`}
-                        >
-                          {isPlayingThis ? (
-                            <Pause size={11} aria-hidden="true" />
-                          ) : (
-                            <Play size={11} aria-hidden="true" />
-                          )}
-                          <span>
-                            {isLoadingAudioThis
-                              ? 'Loading...'
-                              : isPlayingThis
-                                ? 'Stop'
-                                : 'Play 15s'}
-                          </span>
-                        </button>
-                      </footer>
-                    )}
+                    {/* Explicit Save Action: Clicking Save locks the 1-per-year vote */}
+                    <footer className="px-2.5 pb-2.5">
+                      <button
+                        type="button"
+                        disabled={hasPicked}
+                        aria-disabled={hasPicked}
+                        onClick={() => void handleSaveVote(item)}
+                        className={`w-full py-1.5 px-2.5 rounded-sm border font-mono text-[11px] uppercase inline-flex items-center justify-center gap-1.5 transition ${
+                          isChosen
+                            ? 'bg-terracotta border-terracotta text-espresso font-bold cursor-default'
+                            : hasPicked
+                              ? 'bg-espresso/60 border-brass-taupe/60 text-clay cursor-default'
+                              : isFocused
+                                ? 'bg-terracotta hover:bg-terracotta-warm border-terracotta text-espresso font-bold cursor-pointer analog-btn'
+                                : 'bg-espresso hover:bg-terracotta hover:border-terracotta border-bronze text-sand hover:text-espresso font-semibold cursor-pointer'
+                        }`}
+                      >
+                        <Check size={12} aria-hidden="true" />
+                        <span>{isChosen ? 'Saved' : 'Save'}</span>
+                      </button>
+                    </footer>
                   </article>
                 );
               })}
@@ -859,7 +948,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
         </div>
       )}
 
-      {/* DEATHMATCH KNOCKOUT STAGE */}
+      {/* DEATHMATCH KNOCKOUT STAGE (Click poster to play theme; click Save Champion to advance) */}
       {stage === 'deathmatch' && currentMatch && currentMatch.right && (
         <div className="flex flex-col gap-5 max-w-4xl mx-auto w-full">
           <div className="rounded-sm bg-mahogany border border-bronze p-4 flex flex-wrap items-center justify-between gap-3">
@@ -880,14 +969,18 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-stretch">
             {[currentMatch.left, currentMatch.right].map((side) => {
               const hasBrokenImg = Boolean(failedImages[side.id]);
+              const isPlayingSide = playingItemId === side.id;
+              const isFocusedSide = focusedItemId === side.id;
               return (
                 <article
                   key={side.id}
-                  className="rounded-sm bg-mahogany border border-brass-taupe hover:border-terracotta transition-colors flex flex-col justify-between"
+                  className={`rounded-sm bg-mahogany border transition-colors flex flex-col justify-between ${
+                    isFocusedSide ? 'border-ochre bg-umber/70' : 'border-brass-taupe hover:border-bronze'
+                  }`}
                 >
                   <button
                     type="button"
-                    onClick={() => handlePickDeathmatchWinner(side)}
+                    onClick={() => void handleToggleAndFocusAudio(side)}
                     className="w-full text-left flex flex-col flex-1 cursor-pointer group"
                   >
                     <div className="w-full h-[clamp(180px,36dvh,320px)] bg-espresso border-b border-brass-taupe relative overflow-clip">
@@ -905,36 +998,31 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
                       <span className="absolute top-3 left-3 px-2.5 py-1 rounded-sm bg-espresso/90 border border-bronze font-mono text-xs font-bold text-ochre">
                         {side.year}
                       </span>
+                      {isPlayingSide && (
+                        <span className="absolute top-3 right-3 px-2.5 py-1 rounded-sm bg-ochre text-espresso font-mono text-[11px] font-bold inline-flex items-center gap-1">
+                          <Pause size={11} aria-hidden="true" />
+                          PLAYING
+                        </span>
+                      )}
                     </div>
                     <div className="p-4 flex flex-col gap-1">
                       <h3 className="font-display text-xl text-cream">{side.title}</h3>
-                      {Boolean(side.trackId) && (
+                      {Boolean(side.trackId) && activeDeck.group === 'music' && (
                         <p className="text-xs text-sand">{side.subtitle}</p>
                       )}
-                      <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-mono uppercase text-terracotta-warm font-bold">
-                        Save Champion <ArrowRight size={13} aria-hidden="true" />
-                      </span>
                     </div>
                   </button>
 
-                  {side.trackId && (
-                    <footer className="px-4 pb-4">
-                      <button
-                        type="button"
-                        onClick={() => void handleTogglePreview(side)}
-                        className="w-full py-2 rounded-sm bg-espresso hover:bg-umber border border-brass-taupe text-xs font-mono uppercase text-ochre inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        {playingTrackId === side.trackId ? (
-                          <Pause size={13} aria-hidden="true" />
-                        ) : (
-                          <Play size={13} aria-hidden="true" />
-                        )}
-                        <span>
-                          {playingTrackId === side.trackId ? 'Stop Preview' : 'Play 15s Preview'}
-                        </span>
-                      </button>
-                    </footer>
-                  )}
+                  <footer className="px-4 pb-4">
+                    <button
+                      type="button"
+                      onClick={() => handlePickDeathmatchWinner(side)}
+                      className="w-full py-2.5 rounded-sm bg-terracotta hover:bg-terracotta-warm text-espresso text-xs font-bold font-mono uppercase inline-flex items-center justify-center gap-1.5 cursor-pointer analog-btn"
+                    >
+                      <Check size={14} aria-hidden="true" />
+                      <span>Save Champion</span>
+                    </button>
+                  </footer>
                 </article>
               );
             })}
@@ -965,7 +1053,7 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
             <h2 className="font-display text-3xl font-normal text-cream mt-2">
               {champion.title}
             </h2>
-            {Boolean(champion.trackId) && (
+            {Boolean(champion.trackId) && activeDeck.group === 'music' && (
               <p className="text-sm text-sand mt-1">{champion.subtitle}</p>
             )}
           </div>

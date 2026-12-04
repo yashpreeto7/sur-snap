@@ -1,4 +1,5 @@
 import type { SearchSuggestion } from '../types/game.ts';
+import { isVerifiedMediaThemeMatch } from '../utils/saveOneThemeMatcher.ts';
 
 interface ITunesLookupResult {
   trackId: number;
@@ -8,6 +9,7 @@ interface ITunesLookupResult {
   artworkUrl100?: string;
   previewUrl?: string;
   trackViewUrl?: string;
+  releaseDate?: string;
 }
 
 interface ITunesResponse {
@@ -219,4 +221,62 @@ export async function searchIndianTracks(
   }
 
   return suggestions;
+}
+
+const themeCache = new Map<string, ResolvedTrackPreview | null>();
+
+/**
+ * Resolves a verified theme song or soundtrack preview for a non-music Save One entry
+ * (Movies, TV, Anime, or Games), rejecting unrelated fan covers or karaoke tracks.
+ */
+export async function resolveVerifiedMediaTheme(
+  cacheKey: string,
+  title: string,
+  year: number,
+  group: 'games' | 'movies' | 'tv' | 'music',
+  isBollywood: boolean,
+  signal?: AbortSignal,
+): Promise<ResolvedTrackPreview | null> {
+  if (themeCache.has(cacheKey)) {
+    return themeCache.get(cacheKey) ?? null;
+  }
+
+  const suffix = isBollywood
+    ? 'bollywood soundtrack'
+    : group === 'games'
+      ? 'video game soundtrack'
+      : group === 'tv'
+        ? 'theme soundtrack'
+        : 'soundtrack';
+  const query = `${title} ${suffix}`.trim();
+  const url = `https://itunes.apple.com/search?term=${encodeURIComponent(
+    query,
+  )}&entity=musicTrack&country=in&media=music&limit=8`;
+
+  const resp = await fetch(url, { signal });
+  if (!resp.ok) return null;
+
+  const data = (await resp.json()) as ITunesResponse;
+  const hit = data.results.find(
+    (cand) =>
+      Boolean(cand.previewUrl) &&
+      isVerifiedMediaThemeMatch(title, year, group, cand, { isBollywood }),
+  );
+
+  if (!hit || !hit.previewUrl) {
+    themeCache.set(cacheKey, null);
+    return null;
+  }
+
+  const resolved: ResolvedTrackPreview = {
+    trackId: hit.trackId,
+    previewUrl: hit.previewUrl,
+    trackName: hit.trackName,
+    artistName: hit.artistName,
+    albumName: hit.collectionName ?? '',
+    artworkUrl: (hit.artworkUrl100 ?? '').replace('100x100bb', '600x600bb'),
+    appleMusicUrl: hit.trackViewUrl,
+  };
+  themeCache.set(cacheKey, resolved);
+  return resolved;
 }
