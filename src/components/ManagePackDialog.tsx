@@ -183,19 +183,19 @@ export function ManagePackDialog({
         onClose();
       }}
     >
-      <div className="w-full rounded-3xl bg-[#111520] p-5 sm:p-6 border border-cyanNeon-400/20 shadow-2xl text-[#F4F5F8] flex flex-col max-h-[86dvh]">
+      <div className="w-full bg-mahogany p-5 sm:p-6 border border-bronze shadow-2xl text-cream flex flex-col max-h-[86dvh]">
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 mb-4 shrink-0">
+        <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-brass-taupe shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg bg-cyanNeon-500/15 border border-cyanNeon-400/35 flex items-center justify-center text-cyanNeon-300">
+            <span className="w-8 h-8 bg-espresso border border-ochre flex items-center justify-center text-ochre">
               <ListMusic size={16} aria-hidden="true" />
             </span>
             <div>
-              <h1 id="manage-pack-title" className="font-display font-bold text-lg text-white leading-tight">
+              <h1 id="manage-pack-title" className="font-display font-semibold text-lg text-cream leading-tight">
                 Manage Pack
               </h1>
-              <p className="text-[11px] font-mono text-slate-400">
-                {activeCount} active &middot; {mutedCount} muted &middot; {tracks.length} total
+              <p className="text-[11px] font-mono text-clay">
+                {activeCount} active / {mutedCount} muted / {tracks.length} total
               </p>
             </div>
           </div>
@@ -203,7 +203,7 @@ export function ManagePackDialog({
           <form method="dialog">
             <button
               type="submit"
-              className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition cursor-pointer"
+              className="w-8 h-8 bg-espresso border border-brass-taupe hover:border-ochre flex items-center justify-center text-sand hover:text-cream transition cursor-pointer"
               aria-label="Close pack manager"
               value="close"
             >
@@ -217,7 +217,7 @@ export function ManagePackDialog({
           <div className="shrink-0">
             <label
               htmlFor={nameInputId}
-              className="block text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400 mb-1"
+              className="block text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-clay mb-1"
             >
               Pack Name
             </label>
@@ -229,7 +229,7 @@ export function ManagePackDialog({
                 setValidationError(null);
                 setPackName(e.target.value);
               }}
-              className="w-full px-3.5 py-2 rounded-xl bg-[#0A0C12] border border-white/[0.1] focus:border-cyanNeon-400/60 text-sm text-white outline-none transition"
+              className="w-full px-3.5 py-2 bg-espresso border border-brass-taupe focus:border-terracotta text-sm text-cream outline-none transition"
             />
           </div>
 
@@ -241,7 +241,7 @@ export function ManagePackDialog({
               </label>
               <Search
                 size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-clay pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -250,14 +250,14 @@ export function ManagePackDialog({
                 value={filterQuery}
                 onChange={(e) => setFilterQuery(e.target.value)}
                 placeholder={`Filter ${tracks.length} songs by title or artist...`}
-                className="w-full pl-9 pr-8 py-2 rounded-xl bg-[#0A0C12] border border-white/[0.1] focus:border-cyanNeon-400/60 text-xs sm:text-sm text-white placeholder-slate-500 outline-none transition"
+                className="w-full pl-9 pr-8 py-2 bg-espresso border border-brass-taupe focus:border-terracotta text-xs sm:text-sm text-cream placeholder:text-clay outline-none transition"
               />
               {filterQuery && (
                 <button
                   type="button"
                   aria-label="Clear filter"
                   onClick={() => setFilterQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-0.5 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sand hover:text-cream p-0.5 cursor-pointer"
                 >
                   <X size={13} aria-hidden="true" />
                 </button>
@@ -268,28 +268,28 @@ export function ManagePackDialog({
               <button
                 type="button"
                 onClick={handleSelectAllVisible}
-                className="px-2.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-[11px] font-semibold text-slate-200 inline-flex items-center gap-1.5 transition cursor-pointer"
+                className="analog-btn px-2.5 py-2 bg-espresso hover:bg-umber border border-brass-taupe text-[11px] font-mono uppercase text-cream inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <CheckSquare size={13} className="text-cyanNeon-400" aria-hidden="true" />
-                <span>Select All</span>
+                <CheckSquare size={13} className="text-ochre" aria-hidden="true" />
+                <span>All</span>
               </button>
               <button
                 type="button"
                 onClick={handleDeselectAllVisible}
-                className="px-2.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-[11px] font-semibold text-slate-300 inline-flex items-center gap-1.5 transition cursor-pointer"
+                className="analog-btn px-2.5 py-2 bg-espresso hover:bg-umber border border-brass-taupe text-[11px] font-mono uppercase text-sand inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Square size={13} className="text-slate-400" aria-hidden="true" />
-                <span>Deselect All</span>
+                <Square size={13} className="text-clay" aria-hidden="true" />
+                <span>None</span>
               </button>
               {mutedCount > 0 && (
                 <button
                   type="button"
                   onClick={handleRemoveUnchecked}
                   title="Permanently remove all unchecked songs"
-                  className="px-2.5 py-2 rounded-xl bg-rose-500/12 hover:bg-rose-500/20 border border-rose-500/35 text-[11px] font-semibold text-rose-300 inline-flex items-center gap-1 transition cursor-pointer"
+                  className="analog-btn px-2.5 py-2 bg-rust/15 hover:bg-rust/25 border border-rust text-[11px] font-mono uppercase text-cream inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Trash2 size={13} aria-hidden="true" />
-                  <span>Remove Muted ({mutedCount})</span>
+                  <span>Prune ({mutedCount})</span>
                 </button>
               )}
             </div>
@@ -298,10 +298,10 @@ export function ManagePackDialog({
           {/* Track List */}
           <ul
             aria-label="Tracks in pack"
-            className="flex-1 min-h-[180px] overflow-y-auto custom-scroll rounded-2xl bg-[#0A0C12]/80 border border-white/[0.07] p-1.5 divide-y divide-white/[0.04]"
+            className="flex-1 min-h-[180px] overflow-y-auto custom-scroll bg-espresso border border-brass-taupe p-1.5 divide-y divide-brass-taupe/60"
           >
             {filteredTracks.length === 0 ? (
-              <li className="py-8 text-center text-xs text-slate-500">
+              <li className="py-8 text-center text-xs text-clay">
                 No tracks match &ldquo;{filterQuery}&rdquo;.
               </li>
             ) : (
@@ -311,8 +311,8 @@ export function ManagePackDialog({
                 return (
                   <li
                     key={track.id}
-                    className={`flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl transition ${
-                      isEnabled ? 'hover:bg-white/[0.04]' : 'opacity-55 hover:bg-white/[0.03]'
+                    className={`flex items-center justify-between gap-2.5 px-2.5 py-2 transition ${
+                      isEnabled ? 'hover:bg-mahogany' : 'opacity-55 hover:bg-mahogany'
                     }`}
                   >
                     <label
@@ -324,7 +324,7 @@ export function ManagePackDialog({
                         type="checkbox"
                         checked={isEnabled}
                         onChange={() => toggleTrack(track.id)}
-                        className="w-4 h-4 rounded shrink-0 cursor-pointer"
+                        className="sursnap-checkbox"
                       />
 
                       {track.artworkUrl ? (
@@ -332,11 +332,11 @@ export function ManagePackDialog({
                           src={track.artworkUrl}
                           alt=""
                           loading="lazy"
-                          className="w-8 h-8 rounded-lg object-cover shrink-0 bg-white/[0.05] border border-white/[0.08]"
+                          className="w-8 h-8 object-cover shrink-0 bg-mahogany border border-brass-taupe"
                         />
                       ) : (
                         <span
-                          className="w-8 h-8 rounded-lg shrink-0 bg-white/[0.05] border border-white/[0.08] flex items-center justify-center text-slate-400"
+                          className="w-8 h-8 shrink-0 bg-mahogany border border-brass-taupe flex items-center justify-center text-clay"
                           aria-hidden="true"
                         >
                           <Music size={14} />
@@ -346,12 +346,12 @@ export function ManagePackDialog({
                       <div className="min-w-0 flex flex-col">
                         <span
                           className={`text-xs font-semibold truncate ${
-                            isEnabled ? 'text-white' : 'text-slate-400 line-through'
+                            isEnabled ? 'text-cream' : 'text-clay line-through'
                           }`}
                         >
                           {track.title}
                         </span>
-                        <span className="text-[11px] text-slate-400 truncate">
+                        <span className="text-[11px] text-sand truncate">
                           {track.artistName}
                         </span>
                       </div>
@@ -362,7 +362,7 @@ export function ManagePackDialog({
                       aria-label={`Remove ${track.title} from pack`}
                       title="Remove from pack"
                       onClick={() => handleRemoveSingle(track.id)}
-                      className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0 cursor-pointer"
+                      className="p-1.5 text-clay hover:text-rust transition shrink-0 cursor-pointer"
                     >
                       <Trash2 size={14} aria-hidden="true" />
                     </button>
@@ -375,7 +375,7 @@ export function ManagePackDialog({
           {validationError && (
             <p
               role="alert"
-              className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-300 shrink-0"
+              className="bg-rust/15 border border-rust px-3 py-2 text-xs text-cream shrink-0"
             >
               {validationError}
             </p>
@@ -394,7 +394,7 @@ export function ManagePackDialog({
                 })
               }
               title="Download a .json backup to share or restore on another device"
-              className="px-3.5 py-2.5 rounded-xl bg-white/[0.05] hover:bg-cyanNeon-500/15 border border-white/10 hover:border-cyanNeon-400/40 text-slate-200 hover:text-cyanNeon-200 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+              className="analog-btn px-3.5 py-2.5 bg-espresso hover:bg-umber border border-brass-taupe hover:border-ochre text-cream font-mono text-[11px] uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Download size={14} aria-hidden="true" />
               <span>Export .json</span>
@@ -404,13 +404,13 @@ export function ManagePackDialog({
               <button
                 type="button"
                 onClick={() => dialogRef.current?.close()}
-                className="px-4 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 text-xs sm:text-sm font-semibold cursor-pointer"
+                className="analog-btn px-4 py-2.5 bg-espresso hover:bg-umber border border-brass-taupe text-sand font-mono text-xs uppercase cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2.5 rounded-xl bg-cyanNeon-500 hover:bg-cyanNeon-400 text-[#031419] font-bold text-xs sm:text-sm transition cursor-pointer"
+                className="analog-btn px-5 py-2.5 bg-terracotta hover:bg-terracotta-warm border border-terracotta text-cream font-mono text-xs font-bold uppercase tracking-wider cursor-pointer"
               >
                 Save Changes
               </button>

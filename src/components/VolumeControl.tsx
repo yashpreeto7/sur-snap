@@ -21,7 +21,7 @@ export function VolumeControl({
 
   return (
     <div
-      className="px-2.5 py-1 rounded-xl bg-[#131722] border border-white/[0.08] flex items-center gap-2 shadow-md"
+      className="px-2.5 py-1 border border-brass-taupe bg-espresso flex items-center gap-2"
       aria-label="Audio volume"
     >
       <button
@@ -30,11 +30,11 @@ export function VolumeControl({
         aria-pressed={muted}
         aria-label={muted ? 'Unmute audio' : 'Mute audio'}
         title={muted ? 'Unmute' : 'Mute'}
-        className="w-7 h-7 rounded-lg hover:bg-white/[0.07] flex items-center justify-center text-slate-300 hover:text-cyanNeon-300 transition shrink-0 cursor-pointer"
+        className="w-7 h-7 hover:bg-umber flex items-center justify-center text-sand hover:text-ochre transition shrink-0 cursor-pointer"
       >
         <Icon
           size={15}
-          className={effectivePercent === 0 ? 'text-rose-400' : 'text-cyanNeon-300'}
+          className={effectivePercent === 0 ? 'text-rust' : 'text-ochre'}
           aria-hidden="true"
         />
       </button>
@@ -58,11 +58,11 @@ export function VolumeControl({
           } as React.CSSProperties
         }
         onChange={(e) => onChangeVolume(Number(e.target.value))}
-        className="sursnap-slider w-16 sm:w-20"
+        className="sursnap-slider w-14 sm:w-20"
       />
 
-      <span className="hidden sm:inline-block w-8 text-right font-mono text-[11px] font-semibold text-slate-300 tabular-nums">
-        {muted || effectivePercent === 0 ? 'Mute' : `${effectivePercent}%`}
+      <span className="hidden sm:inline-block w-9 text-right font-mono text-[11px] font-semibold text-sand tabular-nums">
+        {muted || effectivePercent === 0 ? 'MUTE' : `${effectivePercent}%`}
       </span>
     </div>
   );

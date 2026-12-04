@@ -247,54 +247,54 @@ export function TimelineGameView({ audioEngine, onBackHome }: TimelineGameViewPr
   const packSummary = formatPackSelectionName(packIds, CATEGORIES);
 
   return (
-    <div className="w-full max-w-[1080px] mx-auto py-2 flex flex-col gap-5">
+    <div className="w-full max-w-[1080px] mx-auto flex flex-col gap-5">
       {/* Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="border border-brass-taupe bg-mahogany p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onBackHome}
-            className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+            className="analog-btn px-3 py-1.5 bg-espresso hover:bg-umber border border-brass-taupe hover:border-ochre font-mono text-xs uppercase text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowLeft size={14} aria-hidden="true" />
             <span>Home</span>
           </button>
           <div>
-            <h1 className="font-display text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
-              <CalendarClock size={20} className="text-amber-300" aria-hidden="true" />
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-cream flex items-center gap-2">
+              <CalendarClock size={22} className="text-terracotta" aria-hidden="true" />
               <span>Song Timeline</span>
             </h1>
-            <p className="text-xs text-slate-400">
-              {packSummary} · {pool.length.toLocaleString()} dated songs
+            <p className="font-mono text-[11px] uppercase tracking-wider text-clay mt-0.5">
+              {packSummary} / {pool.length.toLocaleString()} dated songs
             </p>
           </div>
         </div>
 
         {/* Lives, Score & Best */}
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2.5 flex-wrap font-mono tabular-nums">
           <div
-            className="px-3 py-1.5 rounded-xl bg-[#131722] border border-white/[0.08] flex items-center gap-1.5"
+            className="px-3 py-2 bg-espresso border border-brass-taupe flex items-center gap-1.5"
             aria-label={`${lives} of 3 lives left`}
           >
             {[0, 1, 2].map((i) => (
               <Heart
                 key={i}
                 size={15}
-                className={i < lives ? 'text-rose-400 fill-rose-400' : 'text-slate-600'}
+                className={i < lives ? 'text-rust fill-rust' : 'text-brass-taupe'}
                 aria-hidden="true"
               />
             ))}
           </div>
 
-          <div className="px-3.5 py-1.5 rounded-xl bg-[#131722] border border-white/[0.08] font-mono text-xs font-bold text-white flex items-center gap-3">
+          <div className="px-3.5 py-2 bg-espresso border border-brass-taupe text-xs text-cream flex items-center gap-3">
             <span>
-              <span className="text-slate-400 font-normal">Score </span>
-              {score}
+              <span className="text-clay">SCORE </span>
+              <strong>{score}</strong>
             </span>
-            <span className="text-amber-300">Streak {streak}</span>
-            <span className="text-cyanNeon-300 inline-flex items-center gap-1">
+            <span className="text-terracotta">STREAK {streak}</span>
+            <span className="text-ochre inline-flex items-center gap-1">
               <Trophy size={12} aria-hidden="true" />
-              {bestScore}
+              <strong>{bestScore}</strong>
             </span>
           </div>
         </div>
@@ -310,10 +310,10 @@ export function TimelineGameView({ audioEngine, onBackHome }: TimelineGameViewPr
               type="button"
               aria-pressed={active}
               onClick={() => setPackIds((prev) => togglePackInSelection(prev, cat.id))}
-              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+              className={`analog-btn px-3 py-1.5 border font-mono text-[11px] uppercase tracking-wider transition cursor-pointer ${
                 active
-                  ? 'bg-amber-400/20 border-amber-400/55 text-amber-100'
-                  : 'bg-[#0E121C] border-white/[0.08] text-slate-400 hover:text-white'
+                  ? 'bg-umber border-ochre text-ochre font-semibold'
+                  : 'bg-mahogany border-brass-taupe text-sand hover:text-cream hover:border-bronze'
               }`}
             >
               {cat.name}
@@ -323,14 +323,14 @@ export function TimelineGameView({ audioEngine, onBackHome }: TimelineGameViewPr
       </div>
 
       {/* Mystery Card Audio Deck */}
-      <section className="rounded-2xl bg-[#0E121C]/95 border border-white/[0.08] p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+      <section className="border border-brass-taupe bg-mahogany p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
         {phase === 'error' ? (
-          <div className="flex items-center justify-between gap-3 w-full text-xs text-rose-300">
+          <div className="flex items-center justify-between gap-3 w-full text-xs text-rust font-mono">
             <span>{loadError ?? 'Failed to load audio preview.'}</span>
             <button
               type="button"
               onClick={handleNextTrack}
-              className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold cursor-pointer"
+              className="analog-btn px-3.5 py-2 bg-espresso border border-bronze text-cream uppercase cursor-pointer"
             >
               Skip Song
             </button>
@@ -338,24 +338,24 @@ export function TimelineGameView({ audioEngine, onBackHome }: TimelineGameViewPr
         ) : phase === 'gameover' ? (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
             <div>
-              <div className="text-xs font-mono uppercase tracking-[0.14em] text-rose-300">
-                Out of Lives!
+              <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-rust font-semibold">
+                OUT OF LIVES
               </div>
-              <h2 className="font-display text-xl font-bold text-white mt-0.5">
-                Final Timeline: {sortedTimeline.length} Cards · {score} Points
+              <h2 className="font-display text-2xl font-semibold text-cream mt-0.5 tabular-nums">
+                Final Timeline: {sortedTimeline.length} Cards ({score} pts)
               </h2>
               {mysteryTrack && (
-                <p className="text-xs text-slate-300 mt-1">
-                  Last song was <strong className="text-white">{mysteryTrack.title}</strong> ({mysteryTrack.releaseYear}) by {mysteryTrack.artistName}
+                <p className="text-xs sm:text-sm text-sand mt-1">
+                  Last song was <strong className="text-cream">{mysteryTrack.title}</strong> ({mysteryTrack.releaseYear}) by {mysteryTrack.artistName}
                 </p>
               )}
             </div>
             <button
               type="button"
               onClick={() => startFreshRun(pool)}
-              className="px-5 py-3 rounded-xl tactile-play-btn text-xs sm:text-sm font-bold text-[#041318] inline-flex items-center gap-2 shrink-0 cursor-pointer"
+              className="analog-btn px-5 py-2.5 bg-terracotta hover:bg-terracotta-warm border border-terracotta font-mono text-xs font-bold uppercase tracking-wider text-cream inline-flex items-center gap-2 shrink-0 cursor-pointer"
             >
-              <RotateCcw size={15} aria-hidden="true" />
+              <RotateCcw size={14} aria-hidden="true" />
               <span>Play New Timeline</span>
             </button>
           </div>
@@ -367,14 +367,14 @@ export function TimelineGameView({ audioEngine, onBackHome }: TimelineGameViewPr
                 disabled={phase === 'loading' || !audioBuffer}
                 onClick={() => handleTogglePlay()}
                 aria-label={isPlaying ? 'Pause mystery song' : 'Play mystery song'}
-                className="w-14 h-14 rounded-full tactile-play-btn flex items-center justify-center text-[#041318] shrink-0 cursor-pointer disabled:opacity-50"
+                className="analog-btn w-14 h-14 rounded-full bg-terracotta hover:bg-terracotta-warm border border-cream/75 flex items-center justify-center text-cream shrink-0 cursor-pointer disabled:opacity-50"
               >
                 {phase === 'loading' ? (
-                  <span className="w-5 h-5 rounded-full border-2 border-[#041318]/30 border-t-[#041318] animate-spin" />
+                  <span className="w-5 h-5 rounded-full border-2 border-cream/30 border-t-cream animate-spin" />
                 ) : isPlaying ? (
-                  <Pause size={22} fill="currentColor" aria-hidden="true" />
+                  <Pause size={20} fill="currentColor" aria-hidden="true" />
                 ) : (
-                  <Play size={22} fill="currentColor" className="ml-0.5" aria-hidden="true" />
+                  <Play size={20} fill="currentColor" className="ml-0.5" aria-hidden="true" />
                 )}
               </button>
 
@@ -383,10 +383,10 @@ export function TimelineGameView({ audioEngine, onBackHome }: TimelineGameViewPr
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase border ${
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-bold uppercase border ${
                           lastResult.correct
-                            ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300'
-                            : 'bg-rose-500/15 border-rose-400/45 text-rose-300'
+                            ? 'bg-sage/20 border-sage text-sage'
+                            : 'bg-rust/20 border-rust text-rust'
                         }`}
                       >
                         {lastResult.correct ? (
@@ -394,29 +394,29 @@ export function TimelineGameView({ audioEngine, onBackHome }: TimelineGameViewPr
                         ) : (
                           <X size={11} aria-hidden="true" />
                         )}
-                        <span>{lastResult.correct ? 'Correct Year!' : 'Missed Spot'}</span>
+                        <span>{lastResult.correct ? 'Correct Year' : 'Missed Spot'}</span>
                       </span>
-                      <span className="font-mono text-sm font-bold text-amber-300">
+                      <span className="font-mono text-sm font-bold text-ochre tabular-nums">
                         {lastResult.actualYear}
                       </span>
                     </div>
-                    <h2 className="font-display text-lg font-bold text-white truncate mt-1">
+                    <h2 className="font-display text-lg sm:text-xl font-semibold text-cream truncate mt-1">
                       {mysteryTrack.title}
                     </h2>
-                    <p className="text-xs text-slate-400 truncate">
-                      {mysteryTrack.artistName} · {mysteryTrack.albumName}
+                    <p className="text-xs text-sand truncate">
+                      {mysteryTrack.artistName} ({mysteryTrack.albumName})
                     </p>
                   </div>
                 ) : (
                   <div>
-                    <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-amber-300 flex items-center gap-1.5">
+                    <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-ochre flex items-center gap-1.5">
                       <Sparkles size={12} aria-hidden="true" />
-                      <span>Mystery Card · Release Year Hidden</span>
+                      <span>Mystery Reel: Release Year Hidden</span>
                     </div>
-                    <h2 className="font-display text-base sm:text-lg font-bold text-white mt-0.5">
+                    <h2 className="font-display text-lg sm:text-xl font-semibold text-cream mt-0.5">
                       {phase === 'loading'
                         ? 'Loading audio preview...'
-                        : 'Listen and pick where this song sits on your timeline'}
+                        : 'Listen and slot this song on the timeline'}
                     </h2>
                     <div className="flex items-center gap-1.5 mt-2">
                       {TIMELINE_DURATIONS.map((sec, idx) => (
@@ -430,10 +430,10 @@ export function TimelineGameView({ audioEngine, onBackHome }: TimelineGameViewPr
                               setIsPlaying(false);
                             }
                           }}
-                          className={`px-2 py-0.5 rounded-md font-mono text-[10px] font-bold border transition cursor-pointer ${
+                          className={`px-2.5 py-0.5 font-mono text-[10px] font-bold border transition cursor-pointer ${
                             clipStep === idx
-                              ? 'bg-cyanNeon-500/20 border-cyanNeon-400/50 text-cyanNeon-200'
-                              : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white'
+                              ? 'bg-umber border-terracotta text-cream'
+                              : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
                           }`}
                         >
                           {sec}s
@@ -449,9 +449,9 @@ export function TimelineGameView({ audioEngine, onBackHome }: TimelineGameViewPr
               <button
                 type="button"
                 onClick={handleNextTrack}
-                className="px-5 py-3 rounded-xl tactile-play-btn text-xs sm:text-sm font-bold text-[#041318] shrink-0 cursor-pointer"
+                className="analog-btn px-5 py-2.5 bg-terracotta hover:bg-terracotta-warm border border-terracotta font-mono text-xs font-bold uppercase tracking-wider text-cream shrink-0 cursor-pointer"
               >
-                Next Song
+                Next Song &rarr;
               </button>
             )}
           </>
@@ -459,25 +459,24 @@ export function TimelineGameView({ audioEngine, onBackHome }: TimelineGameViewPr
       </section>
 
       {/* Interactive Chronological Timeline */}
-      <section aria-label="Your Song Timeline" className="flex flex-col gap-2">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-slate-400">
-            Chronological Timeline ({sortedTimeline.length} card{sortedTimeline.length === 1 ? '' : 's'} · Earliest → Latest)
+      <section aria-label="Your Song Timeline" className="border border-brass-taupe bg-mahogany p-5 flex flex-col gap-3">
+        <div className="flex items-center justify-between pb-2 border-b border-brass-taupe">
+          <h2 className="text-[11px] font-mono font-bold uppercase tracking-[0.14em] text-sand">
+            CHRONOLOGICAL TIMELINE ({sortedTimeline.length} card{sortedTimeline.length === 1 ? '' : 's'}, Earliest to Latest)
           </h2>
         </div>
 
         <div className="flex flex-col gap-2">
-          {/* Slot 0 + Alternating Card -> Slot i */}
           <button
             type="button"
             disabled={phase !== 'playing'}
             onClick={() => handlePlaceAtSlot(0)}
-            className={`w-full py-2.5 px-4 rounded-xl border text-xs font-mono font-bold transition flex items-center justify-center gap-2 ${
+            className={`analog-btn w-full py-2.5 px-4 border text-xs font-mono uppercase tracking-wider transition flex items-center justify-center gap-2 ${
               phase === 'playing'
-                ? 'bg-cyanNeon-500/[0.08] hover:bg-cyanNeon-500/[0.2] border-dashed border-cyanNeon-400/45 text-cyanNeon-200 cursor-pointer'
+                ? 'bg-espresso hover:bg-umber border-dashed border-terracotta text-cream cursor-pointer'
                 : lastResult && lastResult.correctSlotIndex === 0
-                  ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200'
-                  : 'bg-white/[0.02] border-white/[0.05] text-slate-600 cursor-default'
+                  ? 'bg-sage/20 border-sage text-sage font-bold'
+                  : 'bg-espresso/50 border-brass-taupe text-clay cursor-default'
             }`}
           >
             <span>+ Place {describeTimelineSlotLabel(sortedTimeline, 0)}</span>
@@ -489,23 +488,23 @@ export function TimelineGameView({ audioEngine, onBackHome }: TimelineGameViewPr
               lastResult && !lastResult.correct && lastResult.correctSlotIndex === slotAfter;
             return (
               <div key={`${card.id}-${idx}`} className="flex flex-col gap-2">
-                <article className="rounded-xl bg-[#0D111A] border border-white/[0.08] px-4 py-3 flex items-center justify-between gap-3">
+                <article className="bg-espresso border border-brass-taupe px-4 py-3 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     {card.artworkUrl && (
                       <img
                         src={card.artworkUrl}
                         alt=""
-                        className="w-11 h-11 rounded-lg object-cover border border-white/10 shrink-0"
+                        className="w-11 h-11 object-cover border border-bronze shrink-0"
                       />
                     )}
                     <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-white truncate">{card.title}</h3>
-                      <p className="text-xs text-slate-400 truncate">
+                      <h3 className="text-sm font-semibold text-cream truncate">{card.title}</h3>
+                      <p className="text-xs text-sand truncate">
                         {card.artistName}
                       </p>
                     </div>
                   </div>
-                  <span className="px-3 py-1 rounded-lg bg-amber-400/15 border border-amber-400/40 font-mono text-sm font-extrabold text-amber-300 shrink-0">
+                  <span className="px-3 py-1 bg-mahogany border border-ochre font-mono text-sm font-bold text-ochre shrink-0 tabular-nums">
                     {card.releaseYear}
                   </span>
                 </article>
@@ -514,18 +513,18 @@ export function TimelineGameView({ audioEngine, onBackHome }: TimelineGameViewPr
                   type="button"
                   disabled={phase !== 'playing'}
                   onClick={() => handlePlaceAtSlot(slotAfter)}
-                  className={`w-full py-2.5 px-4 rounded-xl border text-xs font-mono font-bold transition flex items-center justify-center gap-2 ${
+                  className={`analog-btn w-full py-2.5 px-4 border text-xs font-mono uppercase tracking-wider transition flex items-center justify-center gap-2 ${
                     phase === 'playing'
-                      ? 'bg-cyanNeon-500/[0.08] hover:bg-cyanNeon-500/[0.2] border-dashed border-cyanNeon-400/45 text-cyanNeon-200 cursor-pointer'
+                      ? 'bg-espresso hover:bg-umber border-dashed border-terracotta text-cream cursor-pointer'
                       : isCorrectMissedSlot
-                        ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
-                        : 'bg-white/[0.02] border-white/[0.05] text-slate-600 cursor-default'
+                        ? 'bg-ochre/20 border-ochre text-ochre font-bold'
+                        : 'bg-espresso/50 border-brass-taupe text-clay cursor-default'
                   }`}
                 >
                   <span>+ Place {describeTimelineSlotLabel(sortedTimeline, slotAfter)}</span>
                   {isCorrectMissedSlot && mysteryTrack && (
-                    <span className="text-[11px] font-sans">
-                      ← {mysteryTrack.title} ({mysteryTrack.releaseYear}) belonged here
+                    <span className="text-[11px] font-sans normal-case">
+                      ({mysteryTrack.title}, {mysteryTrack.releaseYear} belonged here)
                     </span>
                   )}
                 </button>

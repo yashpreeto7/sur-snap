@@ -20,7 +20,6 @@ export function HelpDialog({ open, onClose }: HelpDialogProps) {
     }
   }, [open]);
 
-  // Fallback light-dismiss for browsers without <dialog closedby="any"> support (e.g. Safari)
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -68,15 +67,15 @@ export function HelpDialog({ open, onClose }: HelpDialogProps) {
         onClose();
       }}
     >
-      <div className="w-full rounded-3xl bg-[#111520] p-6 border border-cyanNeon-400/20 shadow-2xl text-[#F4F5F8]">
-        <div className="flex items-center justify-between mb-4">
-          <h1 id="help-dialog-title" className="font-display font-bold text-lg text-white">
-            How to Play SurSnap
+      <div className="w-full bg-mahogany p-6 border border-bronze shadow-2xl text-cream">
+        <div className="flex items-center justify-between mb-4 pb-3 border-b border-brass-taupe">
+          <h1 id="help-dialog-title" className="font-display font-semibold text-xl text-cream">
+            How to Play Mehfil
           </h1>
           <form method="dialog">
             <button
               type="submit"
-              className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition cursor-pointer"
+              className="w-8 h-8 border border-brass-taupe bg-espresso hover:border-ochre flex items-center justify-center text-sand hover:text-cream transition cursor-pointer"
               aria-label="Close help"
               value="close"
             >
@@ -85,48 +84,43 @@ export function HelpDialog({ open, onClose }: HelpDialogProps) {
           </form>
         </div>
 
-        <div className="space-y-3 text-sm text-slate-300 leading-relaxed">
-          <p>Guess the Indian hit track in the shortest possible audio burst:</p>
-          <ul className="space-y-2 text-xs text-slate-300">
-            <li className="flex items-start gap-2.5 bg-white/[0.03] p-3 rounded-xl border border-white/[0.06]">
-              <span className="px-1.5 py-0.5 rounded bg-cyanNeon-500/20 text-cyanNeon-300 font-mono font-bold shrink-0">
-                1
+        <div className="space-y-3 text-sm text-sand leading-relaxed">
+          <p>Identify each Indian music track in the shortest audio slice:</p>
+          <ul className="space-y-2 text-xs text-sand">
+            <li className="flex items-start gap-2.5 bg-espresso p-3 border border-brass-taupe">
+              <span className="px-1.5 py-0.5 bg-terracotta text-cream font-mono font-bold shrink-0">
+                01
               </span>
               <span>
-                Hit the cyan <strong>Play</strong> button (or{' '}
-                <kbd className="px-1 py-0.5 bg-white/10 rounded font-mono text-[10px]">
+                Press the <strong className="text-cream">Play</strong> button (or{' '}
+                <kbd className="px-1 py-0.5 bg-umber border border-brass-taupe font-mono text-[10px] text-cream">
                   Space
                 </kbd>
-                ) to hear the active snippet starting at <strong>0.1s</strong>.
+                ) to audition the first <strong className="text-ochre">0.1s</strong> snippet.
               </span>
             </li>
-            <li className="flex items-start gap-2.5 bg-white/[0.03] p-3 rounded-xl border border-white/[0.06]">
-              <span className="px-1.5 py-0.5 rounded bg-cyanNeon-500/20 text-cyanNeon-300 font-mono font-bold shrink-0">
-                2
+            <li className="flex items-start gap-2.5 bg-espresso p-3 border border-brass-taupe">
+              <span className="px-1.5 py-0.5 bg-ochre text-espresso font-mono font-bold shrink-0">
+                02
               </span>
               <span>
-                Search the song title or artist below Play (press{' '}
-                <kbd className="px-1 py-0.5 bg-white/10 rounded font-mono text-[10px]">
+                Type in the search field (shortcut{' '}
+                <kbd className="px-1 py-0.5 bg-umber border border-brass-taupe font-mono text-[10px] text-cream">
                   /
                 </kbd>
-                ) and pick your guess. <strong>Amber</strong> tiles mean you nailed
-                the artist on a different song!
+                ) to pick your answer. An <strong className="text-ochre">Ochre</strong> artist tile means you matched the artist on another song.
               </span>
             </li>
-            <li className="flex items-start gap-2.5 bg-white/[0.03] p-3 rounded-xl border border-white/[0.06]">
-              <span className="px-1.5 py-0.5 rounded bg-cyanNeon-500/20 text-cyanNeon-300 font-mono font-bold shrink-0">
-                3
+            <li className="flex items-start gap-2.5 bg-espresso p-3 border border-brass-taupe">
+              <span className="px-1.5 py-0.5 bg-umber border border-bronze text-cream font-mono font-bold shrink-0">
+                03
               </span>
               <span>
-                Need more audio? Click <strong>Skip</strong> (or{' '}
-                <kbd className="px-1 py-0.5 bg-white/10 rounded font-mono text-[10px]">
+                Use <strong className="text-cream">Skip</strong> (or{' '}
+                <kbd className="px-1 py-0.5 bg-umber border border-brass-taupe font-mono text-[10px] text-cream">
                   S
                 </kbd>
-                ) to unlock{' '}
-                <span className="font-mono text-white">
-                  1s → 3s → 7s → 15s → 30s
-                </span>
-                , or click <strong>Give Up</strong> to reveal the answer.
+                ) to unlock longer stems (<span className="font-mono text-cream">1s, 3s, 7s, 15s, 30s</span>), toggle Hook mode (~14s), or click <strong className="text-cream">Give Up</strong>.
               </span>
             </li>
           </ul>
@@ -137,7 +131,7 @@ export function HelpDialog({ open, onClose }: HelpDialogProps) {
             type="submit"
             autoFocus
             value="ok"
-            className="mt-5 w-full py-3 rounded-xl bg-cyanNeon-500 hover:bg-cyanNeon-400 text-[#031419] font-bold text-sm transition cursor-pointer"
+            className="analog-btn mt-5 w-full py-2.5 bg-terracotta hover:bg-terracotta-warm text-cream border border-terracotta font-mono text-xs font-bold uppercase tracking-[0.1em] cursor-pointer"
           >
             Got It
           </button>

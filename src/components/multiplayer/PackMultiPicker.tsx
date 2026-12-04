@@ -55,26 +55,26 @@ export function PackMultiPicker({
 
   return (
     <fieldset
-      className="rounded-xl bg-[#090B11] border border-white/10 p-3 min-w-0"
+      className="bg-espresso border border-brass-taupe p-3 min-w-0"
       aria-describedby={hintId}
       disabled={disabled}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <legend className="text-[11px] font-mono uppercase tracking-[0.12em] text-slate-400">
+        <legend className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
           Music Pack(s)
         </legend>
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[11px] font-semibold text-cyanNeon-300 truncate max-w-[200px]">
+          <span className="text-[11px] font-semibold text-ochre truncate max-w-[200px]">
             {summaryName}
           </span>
-          <span className="px-2 py-0.5 rounded-md bg-cyanNeon-500/10 border border-cyanNeon-400/25 font-mono text-[10px] text-cyanNeon-300 shrink-0">
+          <span className="px-2 py-0.5 bg-mahogany border border-bronze font-mono text-[10px] text-ochre shrink-0 tabular-nums">
             {estimatedTrackCount.toLocaleString()} songs
           </span>
         </div>
       </div>
 
-      <p id={hintId} className="text-[11px] text-slate-500 mb-2">
-        Pick one category or check 2+ packs to mix playlists together.
+      <p id={hintId} className="text-[11px] text-clay mb-2">
+        Select one category or check 2+ packs to combine playlists.
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -85,10 +85,10 @@ export function PackMultiPicker({
             <label
               key={cat.id}
               htmlFor={inputId}
-              className={`pack-pill-label px-2.5 py-1.5 rounded-xl border text-xs transition ${
+              className={`pack-pill-label px-2.5 py-1.5 border text-xs transition ${
                 isChecked
-                  ? 'bg-cyanNeon-500/15 border-cyanNeon-400/50 text-white'
-                  : 'bg-white/[0.03] border-white/10 text-slate-300 hover:border-white/25 hover:bg-white/[0.05]'
+                  ? 'bg-umber border-terracotta text-cream'
+                  : 'bg-mahogany border-brass-taupe text-sand hover:border-bronze hover:text-cream'
               } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               <input
@@ -103,7 +103,7 @@ export function PackMultiPicker({
               />
               <span className="flex-1 min-w-0 flex items-center justify-between gap-2">
                 <span className="font-medium truncate">{cat.name}</span>
-                <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                <span className="font-mono text-[10px] text-clay shrink-0 tabular-nums">
                   {packCounts[cat.id]}
                 </span>
               </span>
@@ -120,10 +120,10 @@ export function PackMultiPicker({
             <label
               key={pl.id}
               htmlFor={inputId}
-              className={`pack-pill-label px-2.5 py-1.5 rounded-xl border text-xs transition ${
+              className={`pack-pill-label px-2.5 py-1.5 border text-xs transition ${
                 isChecked
-                  ? 'bg-cyanNeon-500/15 border-cyanNeon-400/50 text-white'
-                  : 'bg-white/[0.03] border-white/10 text-slate-300 hover:border-white/25 hover:bg-white/[0.05]'
+                  ? 'bg-umber border-terracotta text-cream'
+                  : 'bg-mahogany border-brass-taupe text-sand hover:border-bronze hover:text-cream'
               } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               <input
@@ -138,7 +138,7 @@ export function PackMultiPicker({
               />
               <span className="flex-1 min-w-0 flex items-center justify-between gap-2">
                 <span className="font-medium truncate">Imported: {pl.name}</span>
-                <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                <span className="font-mono text-[10px] text-clay shrink-0 tabular-nums">
                   {count}
                 </span>
               </span>

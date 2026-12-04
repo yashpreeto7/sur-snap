@@ -258,41 +258,41 @@ export function ArtistBlitzView({ audioEngine, onBackHome }: ArtistBlitzViewProp
   const packSummary = formatPackSelectionName(packIds, CATEGORIES);
 
   return (
-    <div className="w-full max-w-[960px] mx-auto py-2 flex flex-col gap-5">
+    <div className="w-full max-w-[960px] mx-auto flex flex-col gap-5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="border border-brass-taupe bg-mahogany p-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onBackHome}
-            className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+            className="analog-btn px-3 py-1.5 bg-espresso hover:bg-umber border border-brass-taupe hover:border-ochre font-mono text-xs uppercase text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowLeft size={14} aria-hidden="true" />
             <span>Home</span>
           </button>
           <div>
-            <h1 className="font-display text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
-              <Mic2 size={20} className="text-fuchsia-300" aria-hidden="true" />
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-cream flex items-center gap-2">
+              <Mic2 size={22} className="text-ochre" aria-hidden="true" />
               <span>Artist Blitz</span>
             </h1>
-            <p className="text-xs text-slate-400">
-              {packSummary} · Round {Math.min(roundIdx + 1, TOTAL_BLITZ_ROUNDS)} / {TOTAL_BLITZ_ROUNDS}
+            <p className="font-mono text-[11px] uppercase tracking-wider text-clay mt-0.5 tabular-nums">
+              {packSummary} / Round {Math.min(roundIdx + 1, TOTAL_BLITZ_ROUNDS)} of {TOTAL_BLITZ_ROUNDS}
             </p>
           </div>
         </div>
 
-        <div className="px-3.5 py-1.5 rounded-xl bg-[#131722] border border-white/[0.08] font-mono text-xs font-bold text-white flex items-center gap-3">
+        <div className="px-3.5 py-2 bg-espresso border border-brass-taupe font-mono text-xs text-cream flex items-center gap-3 tabular-nums">
           <span>
-            <span className="text-slate-400 font-normal">Score </span>
-            {score}
+            <span className="text-clay">SCORE </span>
+            <strong>{score}</strong>
           </span>
-          <span className="text-fuchsia-300 inline-flex items-center gap-1">
+          <span className="text-terracotta inline-flex items-center gap-1">
             <Flame size={12} aria-hidden="true" />
             {streak}
           </span>
-          <span className="text-cyanNeon-300 inline-flex items-center gap-1">
+          <span className="text-ochre inline-flex items-center gap-1">
             <Trophy size={12} aria-hidden="true" />
-            {bestScore}
+            <strong>{bestScore}</strong>
           </span>
         </div>
       </div>
@@ -307,10 +307,10 @@ export function ArtistBlitzView({ audioEngine, onBackHome }: ArtistBlitzViewProp
               type="button"
               aria-pressed={active}
               onClick={() => setPackIds((prev) => togglePackInSelection(prev, cat.id))}
-              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+              className={`analog-btn px-3 py-1.5 border font-mono text-[11px] uppercase tracking-wider transition cursor-pointer ${
                 active
-                  ? 'bg-fuchsia-500/20 border-fuchsia-400/55 text-fuchsia-100'
-                  : 'bg-[#0E121C] border-white/[0.08] text-slate-400 hover:text-white'
+                  ? 'bg-umber border-ochre text-ochre font-semibold'
+                  : 'bg-mahogany border-brass-taupe text-sand hover:text-cream hover:border-bronze'
               }`}
             >
               {cat.name}
@@ -320,66 +320,66 @@ export function ArtistBlitzView({ audioEngine, onBackHome }: ArtistBlitzViewProp
       </div>
 
       {phase === 'finished' ? (
-        <section className="rounded-2xl bg-[#0E121C]/95 border border-fuchsia-400/35 p-6 sm:p-8 flex flex-col items-center text-center gap-4 shadow-xl">
-          <Trophy size={36} className="text-amber-300" aria-hidden="true" />
+        <section className="border border-ochre bg-mahogany p-7 sm:p-9 flex flex-col items-center text-center gap-4">
+          <Trophy size={34} className="text-ochre" aria-hidden="true" />
           <div>
-            <p className="text-xs font-mono uppercase tracking-[0.14em] text-fuchsia-300">
+            <p className="text-xs font-mono uppercase tracking-[0.14em] text-ochre">
               8-Round Blitz Complete
             </p>
-            <h2 className="font-display text-3xl font-extrabold text-white mt-1">
+            <h2 className="font-display text-3xl font-semibold text-cream mt-1 tabular-nums">
               {score} Points
             </h2>
-            <p className="text-sm text-slate-300 mt-1">
-              {correctCount} / {TOTAL_BLITZ_ROUNDS} Artists nailed · Best Score: {bestScore}
+            <p className="text-sm text-sand mt-1">
+              {correctCount} of {TOTAL_BLITZ_ROUNDS} Artists matched (Best: {bestScore})
             </p>
           </div>
           <button
             type="button"
             onClick={() => startFreshSprint(pool)}
-            className="px-6 py-3 rounded-xl tactile-play-btn text-sm font-bold text-[#041318] inline-flex items-center gap-2 cursor-pointer"
+            className="analog-btn px-6 py-3 bg-terracotta hover:bg-terracotta-warm border border-terracotta font-mono text-xs font-bold uppercase tracking-wider text-cream inline-flex items-center gap-2 cursor-pointer"
           >
-            <RotateCcw size={16} aria-hidden="true" />
+            <RotateCcw size={15} aria-hidden="true" />
             <span>Play Another Blitz</span>
           </button>
         </section>
       ) : (
-        <section className="rounded-2xl bg-[#0E121C]/95 border border-white/[0.08] p-5 sm:p-6 flex flex-col gap-5 shadow-xl">
+        <section className="border border-brass-taupe bg-mahogany p-5 sm:p-6 flex flex-col gap-5">
           {phase === 'error' ? (
-            <div className="flex items-center justify-between gap-3 text-xs text-rose-300">
+            <div className="flex items-center justify-between gap-3 text-xs text-rust font-mono">
               <span>{loadError ?? 'Failed to load track preview.'}</span>
               <button
                 type="button"
                 onClick={handleAdvanceRound}
-                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold cursor-pointer"
+                className="analog-btn px-4 py-2 bg-espresso border border-bronze text-cream uppercase cursor-pointer"
               >
                 Skip Track
               </button>
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[#090B11] border border-white/[0.08] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-4 bg-espresso border border-brass-taupe p-4">
                 <div className="flex items-center gap-4">
                   <button
                     type="button"
                     disabled={phase === 'loading' || !audioBuffer}
                     onClick={handleTogglePlay}
                     aria-label={isPlaying ? 'Pause snippet' : 'Play artist snippet'}
-                    className="w-14 h-14 rounded-full tactile-play-btn flex items-center justify-center text-[#041318] shrink-0 cursor-pointer disabled:opacity-50"
+                    className="analog-btn w-14 h-14 rounded-full bg-terracotta hover:bg-terracotta-warm border border-cream/75 flex items-center justify-center text-cream shrink-0 cursor-pointer disabled:opacity-50"
                   >
                     {phase === 'loading' ? (
-                      <span className="w-5 h-5 rounded-full border-2 border-[#041318]/30 border-t-[#041318] animate-spin" />
+                      <span className="w-5 h-5 rounded-full border-2 border-cream/30 border-t-cream animate-spin" />
                     ) : isPlaying ? (
-                      <Pause size={22} fill="currentColor" aria-hidden="true" />
+                      <Pause size={20} fill="currentColor" aria-hidden="true" />
                     ) : (
-                      <Play size={22} fill="currentColor" className="ml-0.5" aria-hidden="true" />
+                      <Play size={20} fill="currentColor" className="ml-0.5" aria-hidden="true" />
                     )}
                   </button>
                   <div>
-                    <div className="text-xs font-mono uppercase tracking-[0.12em] text-fuchsia-300">
+                    <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-ochre">
                       {unlockedLongClip ? '7s Preview (150 pts)' : '3s Quick Snippet (250 pts)'}
                     </div>
-                    <h2 className="text-base sm:text-lg font-bold text-white mt-0.5">
-                      Who sang / released this track?
+                    <h2 className="font-display text-lg sm:text-xl font-semibold text-cream mt-0.5">
+                      Who sang or released this track?
                     </h2>
                   </div>
                 </div>
@@ -388,7 +388,7 @@ export function ArtistBlitzView({ audioEngine, onBackHome }: ArtistBlitzViewProp
                   <button
                     type="button"
                     onClick={handleUnlock7s}
-                    className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer"
+                    className="analog-btn px-3.5 py-2 bg-umber hover:bg-brass-taupe border border-bronze text-cream font-mono text-xs uppercase cursor-pointer"
                   >
                     Hear 7s (-100 base)
                   </button>
@@ -401,14 +401,14 @@ export function ArtistBlitzView({ audioEngine, onBackHome }: ArtistBlitzViewProp
                   const isPicked = pickedIndex === idx;
                   const revealed = phase === 'revealed';
                   let tone =
-                    'bg-[#090B11] border-white/[0.1] text-white hover:border-fuchsia-400/50 hover:bg-fuchsia-500/10 cursor-pointer';
+                    'bg-espresso border-brass-taupe text-cream hover:border-ochre hover:bg-umber cursor-pointer';
                   if (revealed) {
                     if (opt.isCorrect) {
-                      tone = 'bg-emerald-500/20 border-emerald-400/60 text-emerald-100';
+                      tone = 'bg-sage/20 border-sage text-cream';
                     } else if (isPicked) {
-                      tone = 'bg-rose-500/20 border-rose-400/60 text-rose-100';
+                      tone = 'bg-rust/20 border-rust text-cream';
                     } else {
-                      tone = 'bg-[#090B11] border-white/[0.06] text-slate-500';
+                      tone = 'bg-espresso/50 border-brass-taupe text-clay';
                     }
                   }
                   return (
@@ -417,14 +417,14 @@ export function ArtistBlitzView({ audioEngine, onBackHome }: ArtistBlitzViewProp
                       type="button"
                       disabled={revealed || phase === 'loading'}
                       onClick={() => handleChooseArtist(idx)}
-                      className={`min-h-[56px] px-4 py-3 rounded-xl border text-left font-semibold text-sm flex items-center justify-between gap-2 transition ${tone}`}
+                      className={`analog-btn min-h-[56px] px-4 py-3 border text-left font-semibold text-sm flex items-center justify-between gap-2 transition ${tone}`}
                     >
                       <span className="truncate">{opt.label}</span>
                       {revealed && opt.isCorrect && (
-                        <Check size={16} className="text-emerald-300 shrink-0" aria-hidden="true" />
+                        <Check size={16} className="text-sage shrink-0" aria-hidden="true" />
                       )}
                       {revealed && isPicked && !opt.isCorrect && (
-                        <X size={16} className="text-rose-300 shrink-0" aria-hidden="true" />
+                        <X size={16} className="text-rust shrink-0" aria-hidden="true" />
                       )}
                     </button>
                   );
@@ -432,22 +432,22 @@ export function ArtistBlitzView({ audioEngine, onBackHome }: ArtistBlitzViewProp
               </div>
 
               {phase === 'revealed' && currentTrack && (
-                <div className="rounded-xl bg-[#111724] border border-white/[0.09] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="bg-espresso border border-bronze p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-3 min-w-0">
                     {(resolvedPreview?.artworkUrl || currentTrack.artworkUrl) && (
                       <img
                         src={resolvedPreview?.artworkUrl || currentTrack.artworkUrl}
                         alt=""
-                        className="w-12 h-12 rounded-xl object-cover border border-white/10 shrink-0"
+                        className="w-12 h-12 object-cover border border-brass-taupe shrink-0"
                       />
                     )}
                     <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-white truncate">
+                      <h3 className="text-sm font-semibold text-cream truncate">
                         {currentTrack.title}
                       </h3>
-                      <p className="text-xs text-slate-300 truncate">
+                      <p className="text-xs text-sand truncate">
                         {currentTrack.artistName}
-                        {currentTrack.albumName ? ` · ${currentTrack.albumName}` : ''}
+                        {currentTrack.albumName ? ` (${currentTrack.albumName})` : ''}
                       </p>
                     </div>
                   </div>
@@ -457,19 +457,19 @@ export function ArtistBlitzView({ audioEngine, onBackHome }: ArtistBlitzViewProp
                         href={resolvedPreview.appleMusicUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-slate-200 inline-flex items-center gap-1"
+                        className="analog-btn px-3 py-2 bg-mahogany hover:bg-umber border border-bronze font-mono text-xs uppercase text-cream inline-flex items-center gap-1"
                       >
                         <span>Apple Music</span>
-                        <ExternalLink size={13} aria-hidden="true" />
+                        <ExternalLink size={12} aria-hidden="true" />
                       </a>
                     )}
                     <button
                       type="button"
                       onClick={handleAdvanceRound}
-                      className="px-5 py-2.5 rounded-xl tactile-play-btn text-xs sm:text-sm font-bold text-[#041318] inline-flex items-center gap-1.5 cursor-pointer"
+                      className="analog-btn px-5 py-2.5 bg-terracotta hover:bg-terracotta-warm border border-terracotta font-mono text-xs font-bold uppercase tracking-wider text-cream inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <span>{roundIdx + 1 >= TOTAL_BLITZ_ROUNDS ? 'See Results' : 'Next Song'}</span>
-                      <ArrowRight size={15} aria-hidden="true" />
+                      <ArrowRight size={14} aria-hidden="true" />
                     </button>
                   </div>
                 </div>

@@ -289,11 +289,11 @@ export function MultiplayerLobby({
           }}
           aria-labelledby={joinHeadingId}
           noValidate
-          className="rounded-2xl bg-[#0E121C]/95 border border-cyanNeon-400/30 p-6 flex flex-col gap-5 shadow-[0_24px_60px_-16px_rgba(6,182,212,0.22)]"
+          className="rounded-sm bg-mahogany border border-bronze p-6 flex flex-col gap-5 shadow-[0_24px_48px_rgba(0,0,0,0.45)]"
         >
           <div>
-            <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.14em] text-cyanNeon-300 mb-1.5">
-              <Crown size={14} className="text-amber-300" aria-hidden="true" />
+            <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-ochre mb-1.5">
+              <Crown size={14} className="text-ochre" aria-hidden="true" />
               <span>
                 {preview
                   ? `Invited by ${preview.hostName}`
@@ -302,34 +302,34 @@ export function MultiplayerLobby({
                     : 'Loading Room Invite...'}
               </span>
             </div>
-            <h1 id={joinHeadingId} className="font-display text-2xl font-bold text-white">
+            <h1 id={joinHeadingId} className="font-display text-2xl font-normal text-cream">
               {preview ? `Join ${preview.hostName}'s Room` : 'Join Live Room'}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1">
+            <p className="text-xs sm:text-sm text-sand mt-1">
               Enter your nickname to step straight into the waiting room.
             </p>
           </div>
 
           {preview && (
-            <div className="rounded-xl bg-[#090B11] border border-white/[0.08] p-3.5 grid grid-cols-2 gap-3 text-xs">
+            <div className="rounded-sm bg-espresso border border-brass-taupe p-3.5 grid grid-cols-2 gap-3 text-xs">
               <div>
-                <div className="text-slate-500">Mode</div>
-                <div className="font-semibold text-white mt-0.5">{modeLabel}</div>
+                <div className="text-clay font-mono text-[10px] uppercase tracking-wider">Mode</div>
+                <div className="font-semibold text-cream mt-0.5">{modeLabel}</div>
               </div>
               <div>
-                <div className="text-slate-500">Pack</div>
-                <div className="font-semibold text-white truncate mt-0.5">{preview.packName}</div>
+                <div className="text-clay font-mono text-[10px] uppercase tracking-wider">Pack</div>
+                <div className="font-semibold text-cream truncate mt-0.5">{preview.packName}</div>
               </div>
               <div>
-                <div className="text-slate-500">Rounds & Timer</div>
-                <div className="font-semibold text-white mt-0.5">
+                <div className="text-clay font-mono text-[10px] uppercase tracking-wider">Rounds &amp; Timer</div>
+                <div className="font-semibold text-cream font-mono mt-0.5">
                   {preview.roundCount} rounds ·{' '}
                   {preview.stepTimerSec === 0 ? 'Vote ∞' : `${preview.stepTimerSec}s`}
                 </div>
               </div>
               <div>
-                <div className="text-slate-500">Players Inside</div>
-                <div className="font-semibold text-cyanNeon-300 mt-0.5">
+                <div className="text-clay font-mono text-[10px] uppercase tracking-wider">Players Inside</div>
+                <div className="font-semibold font-mono text-terracotta-warm mt-0.5">
                   {preview.playerCount} connected
                 </div>
               </div>
@@ -339,7 +339,7 @@ export function MultiplayerLobby({
           {inviteResult?.status === 'missing' && (
             <div
               role="alert"
-              className="rounded-xl bg-amber-500/12 border border-amber-400/40 px-4 py-3 text-xs text-amber-200"
+              className="rounded-sm bg-ochre/10 border border-ochre/45 px-4 py-3 text-xs text-ochre"
             >
               This invite room has ended or expired. Ask the host for a new link or host your own room.
             </div>
@@ -348,13 +348,13 @@ export function MultiplayerLobby({
           {errorMessage && (
             <div
               role="alert"
-              className="rounded-xl bg-rose-500/12 border border-rose-500/40 px-4 py-3 text-xs text-rose-200 flex items-center justify-between gap-3"
+              className="rounded-sm bg-rust/15 border border-rust/50 px-4 py-3 text-xs text-cream flex items-center justify-between gap-3"
             >
               <span>{errorMessage}</span>
               <button
                 type="button"
                 onClick={onClearError}
-                className="text-xs font-semibold text-rose-200 hover:text-white underline shrink-0 cursor-pointer"
+                className="text-xs font-semibold text-sand hover:text-cream underline shrink-0 cursor-pointer"
               >
                 Dismiss
               </button>
@@ -362,8 +362,8 @@ export function MultiplayerLobby({
           )}
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={nicknameId} className="text-xs font-semibold text-slate-200">
-              Your Nickname <span aria-hidden="true" className="text-cyanNeon-400">*</span>
+            <label htmlFor={nicknameId} className="text-xs font-semibold text-sand">
+              Your Nickname <span aria-hidden="true" className="text-terracotta">*</span>
             </label>
             <input
               ref={nicknameInputRef}
@@ -389,13 +389,13 @@ export function MultiplayerLobby({
                 if (nickname.length > 0) validateNickname(nickname);
               }}
               placeholder="e.g. Aman"
-              className="w-full px-3.5 py-2.5 min-h-[46px] rounded-xl bg-[#090B11] border border-white/[0.12] focus:border-cyanNeon-400/70 text-sm text-white placeholder-slate-500 transition"
+              className="w-full px-3.5 py-2.5 min-h-[46px] rounded-sm bg-espresso border border-bronze focus:border-terracotta focus:outline-none text-sm text-cream placeholder:text-clay transition"
             />
-            <span id={nicknameHelpId} className="text-[11px] text-slate-400">
+            <span id={nicknameHelpId} className="text-[11px] text-clay">
               Up to 20 characters shown in the waiting room and scoreboard.
             </span>
             {nicknameError && (
-              <p id={nicknameErrId} role="alert" className="text-xs text-rose-400 font-medium mt-0.5">
+              <p id={nicknameErrId} role="alert" className="text-xs text-rust font-medium mt-0.5">
                 {nicknameError}
               </p>
             )}
@@ -404,7 +404,7 @@ export function MultiplayerLobby({
           <button
             type="submit"
             disabled={busy || inviteResult?.status === 'missing'}
-            className="w-full py-3 px-5 rounded-xl tactile-play-btn text-sm font-bold text-[#061018] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="w-full py-3 px-5 rounded-sm bg-terracotta hover:bg-terracotta-warm text-espresso text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition analog-btn disabled:opacity-50"
           >
             <Users size={16} aria-hidden="true" />
             <span>
@@ -419,7 +419,7 @@ export function MultiplayerLobby({
           <button
             type="button"
             onClick={exitInviteLanding}
-            className="text-xs text-slate-400 hover:text-cyanNeon-300 underline self-center cursor-pointer"
+            className="text-xs text-sand hover:text-terracotta-warm underline self-center cursor-pointer"
           >
             Or create your own room / enter another code
           </button>
@@ -433,24 +433,24 @@ export function MultiplayerLobby({
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.14em] text-cyanNeon-300 mb-1">
+          <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-ochre mb-1">
             <Users size={14} aria-hidden="true" />
             <span>Live Multiplayer Rooms</span>
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            Play SurSnap Live with Friends
+          <h1 className="font-display text-2xl sm:text-3xl font-normal tracking-tight text-cream">
+            Play Mehfil Live with Friends
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Private invite rooms — zero login needed. Host chooses any Indian mix or custom imported playlist.
+          <p className="text-xs sm:text-sm text-sand mt-1">
+            Private invite rooms, zero login needed. Host chooses any Indian mix or custom imported playlist.
           </p>
         </div>
       </div>
 
       {/* Shared Nickname Field */}
-      <div className="rounded-2xl bg-[#0E121C]/90 border border-white/[0.08] p-4 sm:p-5">
+      <div className="rounded-sm bg-mahogany border border-brass-taupe p-4 sm:p-5">
         <div className="flex flex-col gap-1.5 max-w-md">
-          <label htmlFor={nicknameId} className="text-xs font-semibold text-slate-200">
-            Your Nickname <span aria-hidden="true" className="text-cyanNeon-400">*</span>
+          <label htmlFor={nicknameId} className="text-xs font-semibold text-sand">
+            Your Nickname <span aria-hidden="true" className="text-terracotta">*</span>
           </label>
           <input
             ref={nicknameInputRef}
@@ -475,13 +475,13 @@ export function MultiplayerLobby({
               if (nickname.length > 0) validateNickname(nickname);
             }}
             placeholder="e.g. Yashpreet"
-            className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#090B11] border border-white/[0.12] focus:border-cyanNeon-400/70 text-sm text-white placeholder-slate-500 transition"
+            className="w-full px-3.5 py-2.5 min-h-[44px] rounded-sm bg-espresso border border-bronze focus:border-terracotta focus:outline-none text-sm text-cream placeholder:text-clay transition"
           />
-          <span id={nicknameHelpId} className="text-[11px] text-slate-400">
+          <span id={nicknameHelpId} className="text-[11px] text-clay">
             Up to 20 characters shown on the room scoreboard.
           </span>
           {nicknameError && (
-            <p id={nicknameErrId} role="alert" className="text-xs text-rose-400 font-medium mt-0.5">
+            <p id={nicknameErrId} role="alert" className="text-xs text-rust font-medium mt-0.5">
               {nicknameError}
             </p>
           )}
@@ -491,13 +491,13 @@ export function MultiplayerLobby({
       {errorMessage && (
         <div
           role="alert"
-          className="rounded-xl bg-rose-500/12 border border-rose-500/40 px-4 py-3 text-xs sm:text-sm text-rose-200 flex items-center justify-between gap-3"
+          className="rounded-sm bg-rust/15 border border-rust/50 px-4 py-3 text-xs sm:text-sm text-cream flex items-center justify-between gap-3"
         >
           <span>{errorMessage}</span>
           <button
             type="button"
             onClick={onClearError}
-            className="text-xs font-semibold text-rose-200 hover:text-white underline shrink-0 cursor-pointer"
+            className="text-xs font-semibold text-sand hover:text-cream underline shrink-0 cursor-pointer"
           >
             Dismiss
           </button>
@@ -511,21 +511,23 @@ export function MultiplayerLobby({
           onSubmit={handleCreateSubmit}
           aria-labelledby={createHeadingId}
           noValidate
-          className="rounded-2xl bg-[#0E121C]/90 border border-white/[0.08] p-5 flex flex-col gap-5 shadow-lg"
+          className="rounded-sm bg-mahogany border border-brass-taupe p-5 flex flex-col gap-5 shadow-[0_20px_44px_rgba(0,0,0,0.35)]"
         >
-          <div className="flex items-center justify-between gap-2">
-            <h2 id={createHeadingId} className="text-base font-bold text-white flex items-center gap-2">
-              <PlusCircle size={17} className="text-cyanNeon-400" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-brass-taupe">
+            <h2 id={createHeadingId} className="font-display text-lg font-normal text-cream flex items-center gap-2">
+              <PlusCircle size={17} className="text-terracotta" aria-hidden="true" />
               <span>Create a Private Room</span>
             </h2>
-            <span className="text-[11px] font-mono uppercase tracking-wider text-cyanNeon-300 bg-cyanNeon-500/10 border border-cyanNeon-400/25 px-2 py-0.5 rounded-md">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-ochre bg-espresso border border-ochre/35 px-2 py-0.5 rounded-sm">
               Host Controls
             </span>
           </div>
 
           {/* Game Mode Radio Fieldset */}
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-xs font-semibold text-slate-200 mb-1.5">Game Mode</legend>
+            <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1.5">
+              Game Mode
+            </legend>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {MODE_OPTIONS.map((opt) => {
                 const Icon = opt.icon;
@@ -535,10 +537,10 @@ export function MultiplayerLobby({
                   <label
                     key={opt.id}
                     htmlFor={radioId}
-                    className={`rounded-xl border p-3 cursor-pointer transition flex flex-col gap-1.5 focus-within:outline-2 focus-within:outline-cyanNeon-400 focus-within:outline-offset-2 ${
+                    className={`rounded-sm border p-3 cursor-pointer transition flex flex-col gap-1.5 focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
                       checked
-                        ? 'bg-cyanNeon-500/[0.12] border-cyanNeon-400/60 text-white shadow-[0_0_20px_-6px_rgba(6,182,212,0.4)]'
-                        : 'bg-[#090B11] border-white/[0.08] text-slate-300 hover:border-white/20'
+                        ? 'bg-umber border-terracotta text-cream'
+                        : 'bg-espresso border-brass-taupe text-sand hover:border-bronze hover:text-cream'
                     }`}
                   >
                     <input
@@ -554,7 +556,7 @@ export function MultiplayerLobby({
                       <span className="text-xs font-bold flex items-center gap-1.5">
                         <Icon
                           size={14}
-                          className={checked ? 'text-cyanNeon-300' : 'text-slate-400'}
+                          className={checked ? 'text-terracotta-warm' : 'text-clay'}
                           aria-hidden="true"
                         />
                         <span>{opt.label}</span>
@@ -562,13 +564,13 @@ export function MultiplayerLobby({
                       <span
                         aria-hidden="true"
                         className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
-                          checked ? 'border-cyanNeon-400 bg-cyanNeon-400' : 'border-slate-500'
+                          checked ? 'border-terracotta bg-terracotta' : 'border-bronze'
                         }`}
                       >
-                        {checked && <span className="w-1.5 h-1.5 rounded-full bg-[#090B11]" />}
+                        {checked && <span className="w-1.5 h-1.5 rounded-full bg-espresso" />}
                       </span>
                     </div>
-                    <span className="text-[11px] leading-snug text-slate-400">{opt.summary}</span>
+                    <span className="text-[11px] leading-snug text-clay">{opt.summary}</span>
                   </label>
                 );
               })}
@@ -587,7 +589,9 @@ export function MultiplayerLobby({
 
             {/* Rounds Radio Fieldset */}
             <fieldset className="flex flex-col gap-1.5">
-              <legend className="text-xs font-semibold text-slate-200 mb-1">Rounds</legend>
+              <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
+                Rounds
+              </legend>
               <div className="grid grid-cols-3 gap-2">
                 {ROUND_OPTIONS.map((count) => {
                   const checked = roundCount === count;
@@ -596,10 +600,10 @@ export function MultiplayerLobby({
                     <label
                       key={count}
                       htmlFor={radioId}
-                      className={`min-h-[44px] rounded-xl border flex items-center justify-center text-xs font-mono font-bold cursor-pointer transition focus-within:outline-2 focus-within:outline-cyanNeon-400 focus-within:outline-offset-2 ${
+                      className={`min-h-[44px] rounded-sm border flex items-center justify-center text-xs font-mono font-bold cursor-pointer transition focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
                         checked
-                          ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-cyanNeon-200'
-                          : 'bg-[#090B11] border-white/[0.1] text-slate-400 hover:text-white'
+                          ? 'bg-umber border-terracotta text-cream'
+                          : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
                       }`}
                     >
                       <input
@@ -622,7 +626,7 @@ export function MultiplayerLobby({
           {/* Next Skip / Round Timer & Buzz Time Settings */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
             <fieldset className="flex flex-col gap-1.5">
-              <legend className="text-xs font-semibold text-slate-200 mb-1">
+              <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
                 {mode === 'speed-race' ? 'Round Timer' : 'Auto-Skip Timer'}
               </legend>
               <div className="grid grid-cols-4 gap-2">
@@ -633,10 +637,10 @@ export function MultiplayerLobby({
                     <label
                       key={sec}
                       htmlFor={radioId}
-                      className={`min-h-[42px] px-1.5 rounded-xl border flex items-center justify-center text-[11px] font-mono font-bold cursor-pointer transition focus-within:outline-2 focus-within:outline-cyanNeon-400 focus-within:outline-offset-2 ${
+                      className={`min-h-[42px] px-1.5 rounded-sm border flex items-center justify-center text-[11px] font-mono font-bold cursor-pointer transition focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
                         checked
-                          ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-cyanNeon-200'
-                          : 'bg-[#090B11] border-white/[0.1] text-slate-400 hover:text-white'
+                          ? 'bg-umber border-terracotta text-cream'
+                          : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
                       }`}
                     >
                       <input
@@ -657,7 +661,7 @@ export function MultiplayerLobby({
 
             {mode === 'buzz-in' && (
               <fieldset className="flex flex-col gap-1.5">
-                <legend className="text-xs font-semibold text-slate-200 mb-1">
+                <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
                   Buzz Guess Time
                 </legend>
                 <div className="grid grid-cols-5 gap-1.5">
@@ -668,10 +672,10 @@ export function MultiplayerLobby({
                       <label
                         key={sec}
                         htmlFor={radioId}
-                        className={`min-h-[42px] rounded-xl border flex items-center justify-center text-[11px] font-mono font-bold cursor-pointer transition focus-within:outline-2 focus-within:outline-cyanNeon-400 focus-within:outline-offset-2 ${
+                        className={`min-h-[42px] rounded-sm border flex items-center justify-center text-[11px] font-mono font-bold cursor-pointer transition focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
                           checked
-                            ? 'bg-amber-400/20 border-amber-400 text-amber-200'
-                            : 'bg-[#090B11] border-white/[0.1] text-slate-400 hover:text-white'
+                            ? 'bg-umber border-ochre text-ochre'
+                            : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
                         }`}
                       >
                         <input
@@ -695,7 +699,7 @@ export function MultiplayerLobby({
           {/* Match Format: Team Mode + Snippet Start (Intro vs Hook) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
             <fieldset className="flex flex-col gap-1.5">
-              <legend className="text-xs font-semibold text-slate-200 mb-1">
+              <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
                 Match Format
               </legend>
               <div className="grid grid-cols-2 gap-2">
@@ -709,10 +713,10 @@ export function MultiplayerLobby({
                     <label
                       key={teamRadioId}
                       htmlFor={teamRadioId}
-                      className={`min-h-[42px] px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer transition focus-within:outline-2 focus-within:outline-cyanNeon-400 focus-within:outline-offset-2 ${
+                      className={`min-h-[42px] px-2.5 rounded-sm border flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer transition focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
                         checked
-                          ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-cyanNeon-200'
-                          : 'bg-[#090B11] border-white/[0.1] text-slate-400 hover:text-white'
+                          ? 'bg-umber border-terracotta text-cream'
+                          : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
                       }`}
                     >
                       <input
@@ -732,7 +736,7 @@ export function MultiplayerLobby({
             </fieldset>
 
             <fieldset className="flex flex-col gap-1.5">
-              <legend className="text-xs font-semibold text-slate-200 mb-1">
+              <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
                 Audio Start
               </legend>
               <div className="grid grid-cols-2 gap-2">
@@ -748,10 +752,10 @@ export function MultiplayerLobby({
                     <label
                       key={origId}
                       htmlFor={origId}
-                      className={`min-h-[42px] px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer transition focus-within:outline-2 focus-within:outline-cyanNeon-400 focus-within:outline-offset-2 ${
+                      className={`min-h-[42px] px-2.5 rounded-sm border flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer transition focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
                         checked
-                          ? 'bg-amber-400/20 border-amber-400 text-amber-200'
-                          : 'bg-[#090B11] border-white/[0.1] text-slate-400 hover:text-white'
+                          ? 'bg-umber border-ochre text-ochre'
+                          : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
                       }`}
                     >
                       <input
@@ -773,7 +777,7 @@ export function MultiplayerLobby({
 
           {/* Room Visibility */}
           <fieldset className="flex flex-col gap-1.5">
-            <legend className="text-xs font-semibold text-slate-200 mb-1">
+            <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
               Room Visibility
             </legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -795,10 +799,10 @@ export function MultiplayerLobby({
                   <label
                     key={visId}
                     htmlFor={visId}
-                    className={`rounded-xl border p-3 cursor-pointer transition flex items-start gap-2.5 focus-within:outline-2 focus-within:outline-cyanNeon-400 focus-within:outline-offset-2 ${
+                    className={`rounded-sm border p-3 cursor-pointer transition flex items-start gap-2.5 focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
                       checked
-                        ? 'bg-cyanNeon-500/[0.12] border-cyanNeon-400/55 text-white'
-                        : 'bg-[#090B11] border-white/[0.08] text-slate-300 hover:border-white/20'
+                        ? 'bg-umber border-terracotta text-cream'
+                        : 'bg-espresso border-brass-taupe text-sand hover:border-bronze hover:text-cream'
                     }`}
                   >
                     <input
@@ -809,12 +813,12 @@ export function MultiplayerLobby({
                       onChange={() => setIsPublic(opt.val)}
                       className="visually-hidden"
                     />
-                    <span className="mt-0.5 text-cyanNeon-300 shrink-0" aria-hidden="true">
+                    <span className={`mt-0.5 shrink-0 ${checked ? 'text-ochre' : 'text-clay'}`} aria-hidden="true">
                       {opt.val ? <Globe size={15} /> : <Lock size={15} />}
                     </span>
                     <span className="flex flex-col gap-0.5 min-w-0">
                       <span className="text-xs font-bold">{opt.title}</span>
-                      <span className="text-[11px] text-slate-400 leading-snug">{opt.desc}</span>
+                      <span className="text-[11px] text-clay leading-snug">{opt.desc}</span>
                     </span>
                   </label>
                 );
@@ -825,7 +829,7 @@ export function MultiplayerLobby({
           <button
             type="submit"
             disabled={busy}
-            className="w-full py-3 px-5 rounded-xl tactile-play-btn text-sm font-bold text-[#061018] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            className="w-full py-3 px-5 rounded-sm bg-terracotta hover:bg-terracotta-warm text-espresso text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition analog-btn disabled:opacity-60"
           >
             <Headphones size={17} aria-hidden="true" />
             <span>{busy ? 'Creating Room...' : 'Create Room'}</span>
@@ -838,21 +842,21 @@ export function MultiplayerLobby({
             onSubmit={handleJoinSubmit}
             aria-labelledby={joinHeadingId}
             noValidate
-            className="rounded-2xl bg-[#0E121C]/90 border border-white/[0.08] p-5 flex flex-col gap-4 shadow-lg"
+            className="rounded-sm bg-mahogany border border-brass-taupe p-5 flex flex-col gap-4 shadow-[0_20px_44px_rgba(0,0,0,0.35)]"
           >
             <div>
-              <h2 id={joinHeadingId} className="text-base font-bold text-white flex items-center gap-2">
-                <Users size={17} className="text-cyanNeon-400" aria-hidden="true" />
+              <h2 id={joinHeadingId} className="font-display text-lg font-normal text-cream flex items-center gap-2">
+                <Users size={17} className="text-terracotta" aria-hidden="true" />
                 <span>Join with Code</span>
               </h2>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-sand mt-1">
                 Got a 4-letter code or invite link from a friend? Enter it below.
               </p>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor={roomCodeId} className="text-xs font-semibold text-slate-200">
-                Room Code <span aria-hidden="true" className="text-cyanNeon-400">*</span>
+              <label htmlFor={roomCodeId} className="text-xs font-semibold text-sand">
+                Room Code <span aria-hidden="true" className="text-terracotta">*</span>
               </label>
               <input
                 ref={codeInputRef}
@@ -874,11 +878,11 @@ export function MultiplayerLobby({
                   if (joinCodeError) setJoinCodeError(null);
                   if (errorMessage) onClearError();
                 }}
-                placeholder="SURS"
-                className="w-full px-4 py-3 min-h-[48px] rounded-xl bg-[#090B11] border border-white/[0.12] focus:border-cyanNeon-400/70 font-mono text-lg font-bold tracking-[0.25em] uppercase text-white placeholder-slate-600 transition"
+                placeholder="MEHF"
+                className="w-full px-4 py-3 min-h-[48px] rounded-sm bg-espresso border border-bronze focus:border-terracotta focus:outline-none font-mono text-lg font-bold tracking-[0.25em] uppercase text-cream placeholder:text-clay transition"
               />
               {joinCodeError && (
-                <p id={roomCodeErrId} role="alert" className="text-xs text-rose-400 font-medium">
+                <p id={roomCodeErrId} role="alert" className="text-xs text-rust font-medium">
                   {joinCodeError}
                 </p>
               )}
@@ -887,7 +891,7 @@ export function MultiplayerLobby({
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-3 px-5 rounded-xl bg-white/[0.08] hover:bg-cyanNeon-500/20 border border-white/[0.14] hover:border-cyanNeon-400/50 text-sm font-bold text-white transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              className="w-full py-3 px-5 rounded-sm bg-umber hover:bg-espresso border border-bronze hover:border-terracotta text-sm font-bold text-cream transition analog-btn flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               <span>{busy ? 'Joining...' : 'Join Room'}</span>
             </button>
@@ -896,11 +900,11 @@ export function MultiplayerLobby({
           {/* OPEN PUBLIC ROOMS BROWSER */}
           <section
             aria-label="Open Public Rooms"
-            className="rounded-2xl bg-[#0E121C]/90 border border-white/[0.08] p-5 flex flex-col gap-3 shadow-lg"
+            className="rounded-sm bg-mahogany border border-brass-taupe p-5 flex flex-col gap-3 shadow-[0_20px_44px_rgba(0,0,0,0.35)]"
           >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                <Globe size={16} className="text-emerald-400" aria-hidden="true" />
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-brass-taupe">
+              <h2 className="font-display text-base font-normal text-cream flex items-center gap-2">
+                <Globe size={16} className="text-sage" aria-hidden="true" />
                 <span>Open Public Rooms</span>
               </h2>
               <button
@@ -911,7 +915,7 @@ export function MultiplayerLobby({
                   void fetchPublicRooms();
                 }}
                 aria-label="Refresh public rooms"
-                className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-semibold text-slate-300 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-2.5 py-1 rounded-sm bg-espresso hover:bg-umber border border-bronze text-[11px] font-semibold text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw
                   size={12}
@@ -923,8 +927,8 @@ export function MultiplayerLobby({
             </div>
 
             {publicRooms.length === 0 ? (
-              <p className="text-xs text-slate-400 py-2">
-                No public lobbies open right now. Create a Public Room to let anyone join!
+              <p className="text-xs text-clay py-2">
+                No public lobbies open right now. Create a Public Room to let anyone join.
               </p>
             ) : (
               <ul className="flex flex-col gap-2">
@@ -934,26 +938,26 @@ export function MultiplayerLobby({
                   return (
                     <li
                       key={r.code}
-                      className="rounded-xl bg-[#090B11] border border-white/[0.08] p-3 flex items-center justify-between gap-3"
+                      className="rounded-sm bg-espresso border border-brass-taupe p-3 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono text-xs font-bold text-cyanNeon-300">
+                          <span className="font-mono text-xs font-bold text-ochre">
                             #{r.code}
                           </span>
-                          <span className="text-xs font-semibold text-white truncate">
+                          <span className="text-xs font-semibold text-cream truncate">
                             {r.hostName}&apos;s Room
                           </span>
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] text-slate-300">
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-sm bg-mahogany border border-brass-taupe text-sand">
                             {r.playerCount}/{r.maxPlayers}
                           </span>
                           {r.teamMode && (
-                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyanNeon-500/15 border border-cyanNeon-400/30 text-cyanNeon-300">
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-sm bg-umber border border-bronze text-ochre">
                               2 Teams
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                        <p className="text-[11px] text-clay truncate mt-0.5">
                           {modeLabel} · {r.packName} · {r.roundCount} rounds
                         </p>
                       </div>
@@ -961,7 +965,7 @@ export function MultiplayerLobby({
                         type="button"
                         disabled={busy}
                         onClick={() => handleJoinPublicRoom(r.code)}
-                        className="px-3 py-1.5 min-h-[36px] rounded-lg bg-cyanNeon-500/20 hover:bg-cyanNeon-500/35 border border-cyanNeon-400/45 text-xs font-bold text-cyanNeon-200 shrink-0 transition cursor-pointer disabled:opacity-50"
+                        className="px-3 py-1.5 min-h-[36px] rounded-sm bg-terracotta hover:bg-terracotta-warm text-espresso text-xs font-bold shrink-0 transition analog-btn cursor-pointer disabled:opacity-50"
                       >
                         Join
                       </button>

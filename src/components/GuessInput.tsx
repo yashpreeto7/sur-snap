@@ -202,7 +202,7 @@ export function GuessInput({
         <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
           <Search
             size={15}
-            className="text-slate-400 group-focus-within:text-cyanNeon-400 transition-colors"
+            className="text-clay group-focus-within:text-terracotta transition-colors"
             aria-hidden="true"
           />
         </div>
@@ -243,13 +243,13 @@ export function GuessInput({
             }
           }}
           onKeyDown={handleKeyDown}
-          className="w-full pl-10 pr-18 py-2.5 rounded-xl bg-[#0A0C12] border border-white/[0.1] focus:border-cyanNeon-400/60 focus:ring-4 focus:ring-cyanNeon-500/10 text-sm text-white placeholder-slate-500 outline-none transition-all shadow-inner disabled:opacity-50"
+          className="w-full h-12 pl-10 pr-18 bg-espresso border border-brass-taupe focus:border-terracotta text-sm text-cream placeholder:text-clay outline-none transition-colors disabled:opacity-50"
         />
 
         <div className="absolute inset-y-0 right-0 pr-3 flex items-center gap-1.5">
           {isSearching && (
             <span
-              className="w-3.5 h-3.5 rounded-full border-2 border-white/15 border-t-cyanNeon-400 animate-spin"
+              className="w-3.5 h-3.5 rounded-full border-2 border-brass-taupe border-t-terracotta animate-spin"
               aria-hidden="true"
             />
           )}
@@ -265,27 +265,27 @@ export function GuessInput({
                 setIsOpen(false);
                 inputRef.current?.focus();
               }}
-              className="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer"
+              className="text-sand hover:text-cream p-1 cursor-pointer"
             >
               <X size={14} aria-hidden="true" />
             </button>
           )}
-          <kbd className="hidden sm:inline-flex items-center justify-center w-5 h-5 text-[10px] font-mono text-slate-400 bg-white/[0.05] border border-white/10 rounded-md">
+          <kbd className="hidden sm:inline-flex items-center justify-center w-5 h-5 text-[10px] font-mono text-sand bg-mahogany border border-brass-taupe">
             /
           </kbd>
         </div>
       </div>
 
       {showDropdown && (
-        <div className="absolute left-0 right-0 top-[calc(100%+8px)] rounded-2xl bg-[#10141F]/98 backdrop-blur-xl border border-cyanNeon-400/25 shadow-[0_24px_64px_rgba(0,0,0,0.92)] z-40 p-2">
+        <div className="absolute left-0 right-0 top-[calc(100%+6px)] bg-espresso border border-bronze shadow-2xl z-40 p-1.5">
           {combinedSuggestions.length === 0 ? (
-            <div className="px-4 py-3 text-xs text-slate-400 text-center">
+            <div className="px-4 py-3 text-xs text-sand text-center">
               {isSearching ? (
-                <span>Searching Indian catalog…</span>
+                <span>Searching catalog...</span>
               ) : (
                 <span>
-                  No matching Indian tracks found for &ldquo;
-                  <span className="text-white">{query}</span>&rdquo;
+                  No matching tracks found for &ldquo;
+                  <span className="text-cream">{query}</span>&rdquo;
                 </span>
               )}
             </div>
@@ -295,7 +295,7 @@ export function GuessInput({
                 id={listboxId}
                 role="listbox"
                 aria-label="Matching songs"
-                className="flex flex-col gap-0.5 max-h-[272px] overflow-y-auto custom-scroll"
+                className="flex flex-col gap-0.5 max-h-[272px] overflow-y-auto custom-scroll divide-y divide-brass-taupe/40"
               >
                 {combinedSuggestions.map((song, idx) => {
                   const isHighlighted = idx === activeIndex;
@@ -310,10 +310,10 @@ export function GuessInput({
                         e.preventDefault();
                         choose(song);
                       }}
-                      className={`w-full px-2.5 py-1.5 rounded-xl text-left flex items-center justify-between gap-2.5 transition cursor-pointer ${
+                      className={`w-full px-2.5 py-2 text-left flex items-center justify-between gap-2.5 transition cursor-pointer ${
                         isHighlighted
-                          ? 'bg-cyanNeon-500/15 ring-1 ring-cyanNeon-400/45'
-                          : 'hover:bg-white/[0.06]'
+                          ? 'bg-umber border-l-2 border-l-terracotta'
+                          : 'hover:bg-mahogany'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -322,11 +322,11 @@ export function GuessInput({
                             src={song.artworkUrl}
                             alt=""
                             loading="lazy"
-                            className="w-8 h-8 rounded-lg object-cover shrink-0 bg-white/[0.05] border border-white/[0.08]"
+                            className="w-8 h-8 object-cover shrink-0 bg-mahogany border border-brass-taupe"
                           />
                         ) : (
                           <span
-                            className="w-8 h-8 rounded-lg shrink-0 bg-white/[0.05] border border-white/[0.08] flex items-center justify-center text-slate-400"
+                            className="w-8 h-8 shrink-0 bg-mahogany border border-brass-taupe flex items-center justify-center text-clay"
                             aria-hidden="true"
                           >
                             <Music size={14} />
@@ -336,22 +336,22 @@ export function GuessInput({
                         <div className="flex flex-col min-w-0">
                           <span
                             className={`text-xs font-semibold truncate ${
-                              isHighlighted ? 'text-cyanNeon-300' : 'text-white'
+                              isHighlighted ? 'text-ochre' : 'text-cream'
                             }`}
                           >
                             {song.title}
                           </span>
-                          <span className="text-[11px] text-slate-400 truncate">
+                          <span className="text-[11px] text-sand truncate">
                             {song.artistName}
                           </span>
                         </div>
                       </div>
 
                       <span
-                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${
+                        className={`text-[10px] font-mono px-1.5 py-0.5 border shrink-0 ${
                           isHighlighted
-                            ? 'text-cyanNeon-300 bg-cyanNeon-500/15 border-cyanNeon-400/40 font-semibold'
-                            : 'text-slate-500 bg-white/[0.03] border-white/[0.06]'
+                            ? 'text-cream bg-terracotta border-terracotta font-semibold'
+                            : 'text-clay bg-mahogany border-brass-taupe'
                         }`}
                       >
                         ↵
@@ -362,7 +362,7 @@ export function GuessInput({
               </ul>
 
               {remaining > 0 && (
-                <div className="mt-1 pt-1 border-t border-white/[0.06] px-2 flex items-center justify-between text-[10px] font-mono text-slate-500">
+                <div className="mt-1 pt-1.5 border-t border-brass-taupe px-2 flex items-center justify-between text-[10px] font-mono text-clay">
                   <span>
                     Showing {combinedSuggestions.length} of {totalCount} matches
                   </span>

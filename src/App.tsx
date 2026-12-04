@@ -1,24 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
-  Award,
-  CalendarClock,
   Check,
-  ChevronDown,
   ExternalLink,
-  Film,
-  Flame,
-  Gamepad2,
-  HelpCircle,
-  Home,
-  Menu,
-  Mic2,
   Plus,
-  Radio,
-  Scale,
   SlidersHorizontal,
   Trash2,
-  Users,
   X,
 } from 'lucide-react';
 import { AudioPlayerCard } from './components/AudioPlayerCard';
@@ -26,7 +13,8 @@ import { GuessInput } from './components/GuessInput';
 import { HelpDialog } from './components/HelpDialog';
 import { ImportPlaylistDialog } from './components/ImportPlaylistDialog';
 import { ManagePackDialog } from './components/ManagePackDialog';
-import { VolumeControl } from './components/VolumeControl';
+import { StudioFooter } from './components/StudioFooter';
+import { StudioHeaderNav } from './components/StudioHeaderNav';
 import { MultiplayerLobby } from './components/multiplayer/MultiplayerLobby';
 import { MultiplayerRoomView } from './components/multiplayer/MultiplayerRoomView';
 
@@ -971,29 +959,8 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [appMode, handleSkip, handleTogglePlay, helpOpen, importOpen, manageTargetPack]);
 
-  const [arcadeMenuOpen, setArcadeMenuOpen] = useState(false);
-  const arcadeMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!arcadeMenuOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (arcadeMenuRef.current && !arcadeMenuRef.current.contains(e.target as Node)) {
-        setArcadeMenuOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setArcadeMenuOpen(false);
-    };
-    window.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [arcadeMenuOpen]);
-
   const switchAppMode = (nextMode: AppMode, presetPackIds?: string[]) => {
-    setArcadeMenuOpen(false);
+    setMobileSidebarOpen(false);
     if (nextMode !== appMode) {
       engineRef.current?.stop();
       setIsPlaying(false);
@@ -1119,816 +1086,639 @@ export function App() {
     phase === 'won' ? STEP_POINTS[guesses.length - 1] ?? 250 : 0;
 
   return (
-    <div className="min-h-screen lg:h-[100dvh] lg:overflow-hidden flex flex-col lg:flex-row relative text-[#F4F5F8]">
-      <div className="noise-overlay fixed inset-0 pointer-events-none z-0" />
+    <div className="min-h-screen flex flex-col bg-espresso text-cream relative">
+      {/* Persistent Top Studio Header & Navigation */}
+      <StudioHeaderNav
+        appMode={appMode}
+        streak={stats.streak}
+        points={stats.points}
+        activePackName={activePackName}
+        volumePercent={audioPrefs.volumePercent}
+        muted={audioPrefs.muted}
+        onChangeVolume={handleChangeVolume}
+        onToggleMute={handleToggleMute}
+        onSwitchMode={(next) => switchAppMode(next)}
+        onOpenHelp={() => setHelpOpen(true)}
+        onOpenMobileRail={appMode === 'solo' ? () => setMobileSidebarOpen(true) : undefined}
+      />
 
-      {/* MOBILE SIDEBAR BACKDROP */}
+      {/* Mobile Sidebar Backdrop (Solo Mode) */}
       {appMode === 'solo' && mobileSidebarOpen && (
         <div
           onClick={() => setMobileSidebarOpen(false)}
-          className="fixed inset-0 bg-black/70 backdrop-blur-sm z-30 lg:hidden"
+          className="fixed inset-0 bg-black/75 z-30 lg:hidden"
           aria-hidden="true"
         />
       )}
 
-      {/* 1. LEFT SIDEBAR NAVIGATION (Solo Mode) */}
-      {appMode === 'solo' && (
-        <aside
-          className={`desktop-sidebar custom-scroll fixed lg:static top-0 left-0 z-40 h-[100dvh] w-[260px] shrink-0 bg-[#0D1017]/95 backdrop-blur-xl border-r border-white/[0.07] flex flex-col justify-between p-4 transition-transform duration-300 ease-out lg:translate-x-0 ${
-            mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-          } ${sidebarCollapsed ? 'is-collapsed' : ''}`}
-        >
-        <div className="flex flex-col gap-4 overflow-y-auto overflow-x-hidden pr-0.5 custom-scroll">
-          {/* Brand Identity + Desktop Collapse Toggle */}
-          <div className="sidebar-header-row flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={handleResetCurrentRound}
-              title="SurSnap — Reset Current Round"
-              className="flex items-center gap-2.5 group shrink-0 text-left cursor-pointer"
-            >
-              <div className="relative">
-                <div className="absolute -inset-1 rounded-xl bg-gradient-to-tr from-cyanNeon-600 to-cyanNeon-300 opacity-40 blur-sm group-hover:opacity-75 transition" />
-                <div className="relative w-9 h-9 rounded-xl bg-gradient-to-br from-cyanNeon-400 via-cyanNeon-500 to-cyanNeon-700 flex items-center justify-center border border-white/25 shadow-inner">
-                  <span className="font-display font-extrabold text-xs tracking-tight text-[#041318]">
-                    0.1s
-                  </span>
-                </div>
-              </div>
-              <div className="sidebar-collapsible-text">
-                <h1 className="font-display font-extrabold text-base tracking-tight text-white leading-none">
-                  SurSnap
-                </h1>
-                <p className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-cyanNeon-400/80 mt-1">
-                  Indian Music
-                </p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              title={sidebarCollapsed ? 'Expand Sidebar ([)' : 'Collapse Sidebar ([)'}
-              aria-label="Toggle Sidebar Width"
-              onClick={() => setSidebarCollapsed((prev) => !prev)}
-              className="hidden lg:flex w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-cyanNeon-500/15 border border-white/[0.08] hover:border-cyanNeon-400/35 items-center justify-center text-slate-400 hover:text-cyanNeon-300 transition shrink-0 cursor-pointer"
-            >
-              <svg
-                className={`w-4 h-4 transition-transform duration-200 ${
-                  sidebarCollapsed ? 'rotate-180' : ''
-                }`}
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="3" y="3" width="18" height="18" rx="3" />
-                <line x1="9" y1="3" x2="9" y2="21" />
-                <polyline points="15 9 12 12 15 15" />
-              </svg>
-            </button>
-
-            <button
-              type="button"
-              aria-label="Close categories"
-              onClick={() => setMobileSidebarOpen(false)}
-              className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
-            >
-              <X size={20} aria-hidden="true" />
-            </button>
-          </div>
-
-          {/* Import Playlist Button */}
-          <button
-            type="button"
-            onClick={() => {
-              setMobileSidebarOpen(false);
-              setImportTargetId(null);
-              setImportOpen(true);
-            }}
-            title="Import Playlist Link (Apple Music, YouTube, Spotify)"
-            className="sidebar-cat-btn w-full px-3 py-2 rounded-xl bg-cyanNeon-500/[0.1] hover:bg-cyanNeon-500/[0.18] border border-cyanNeon-400/30 hover:border-cyanNeon-400/55 text-cyanNeon-300 text-xs font-semibold flex items-center gap-2.5 transition cursor-pointer"
+      {/* Body Split: Optional Left Pack Rail (Solo Mode) + Centered Workspace */}
+      <div className="flex-1 flex flex-col lg:flex-row relative">
+        {appMode === 'solo' && (
+          <aside
+            className={`desktop-sidebar custom-scroll fixed lg:static top-0 lg:top-auto left-0 z-40 h-[100dvh] lg:h-auto lg:min-h-full w-[264px] shrink-0 bg-mahogany border-r border-brass-taupe flex flex-col justify-between p-4 transition-transform duration-300 ease-out lg:translate-x-0 ${
+              mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+            } ${sidebarCollapsed ? 'is-collapsed' : ''}`}
           >
-            <span className="w-8 h-8 rounded-lg shrink-0 bg-cyanNeon-500/20 border border-cyanNeon-400/40 flex items-center justify-center">
-              <Plus size={16} aria-hidden="true" />
-            </span>
-            <span className="sidebar-collapsible-text truncate">
-              Import Playlist Link
-            </span>
-          </button>
+            <div className="flex flex-col gap-4 overflow-y-auto overflow-x-hidden pr-0.5 custom-scroll">
+              {/* Rail Identity + Collapse Toggle */}
+              <div className="sidebar-header-row flex items-center justify-between gap-2 pb-3 border-b border-brass-taupe">
+                <button
+                  type="button"
+                  onClick={handleResetCurrentRound}
+                  title="Mehfil: Reset Current Round"
+                  className="flex items-center gap-2.5 group shrink-0 text-left cursor-pointer"
+                >
+                  <div className="w-8 h-8 bg-espresso border border-terracotta flex items-center justify-center font-mono text-[11px] font-bold text-terracotta">
+                    0.1s
+                  </div>
+                  <div className="sidebar-collapsible-text">
+                    <h1 className="font-display font-bold text-base text-cream leading-none">
+                      Music Packs
+                    </h1>
+                    <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-ochre mt-1">
+                      Solo Console
+                    </p>
+                  </div>
+                </button>
 
-          {/* Imported Custom Playlists */}
-          {customPlaylists.length > 0 && (
-            <div>
-              <div className="sidebar-collapsible-text flex items-center justify-between px-1.5 mb-2">
-                <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-slate-500">
-                  Imported
-                </span>
-                <span className="text-[10px] font-mono text-slate-600">
-                  {customPlaylists.length} PACK{customPlaylists.length > 1 ? 'S' : ''}
-                </span>
+                <button
+                  type="button"
+                  title={sidebarCollapsed ? 'Expand Sidebar ([)' : 'Collapse Sidebar ([)'}
+                  aria-label="Toggle Sidebar Width"
+                  onClick={() => setSidebarCollapsed((prev) => !prev)}
+                  className="hidden lg:flex w-8 h-8 bg-espresso border border-brass-taupe hover:border-ochre items-center justify-center text-sand hover:text-cream transition shrink-0 cursor-pointer"
+                >
+                  <svg
+                    className={`w-4 h-4 transition-transform duration-200 ${
+                      sidebarCollapsed ? 'rotate-180' : ''
+                    }`}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="3" y="3" width="18" height="18" rx="1" />
+                    <line x1="9" y1="3" x2="9" y2="21" />
+                    <polyline points="15 9 12 12 15 15" />
+                  </svg>
+                </button>
+
+                <button
+                  type="button"
+                  aria-label="Close categories"
+                  onClick={() => setMobileSidebarOpen(false)}
+                  className="lg:hidden p-1.5 text-sand hover:text-cream cursor-pointer"
+                >
+                  <X size={18} aria-hidden="true" />
+                </button>
               </div>
 
-              <nav className="flex flex-col gap-1" aria-label="Imported Playlists">
-                {customPlaylists.map((pl) => {
-                  const isActive = selectedPackIds.includes(pl.id);
-                  return (
-                    <div
-                      key={pl.id}
-                      className={`group relative rounded-xl transition-all flex items-center ${
-                        isActive
-                          ? 'bg-cyanNeon-500/[0.12] border border-cyanNeon-400/40 text-white shadow-[inset_0_0_20px_rgba(6,182,212,0.1)]'
-                          : 'border border-transparent hover:bg-white/[0.04] text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        aria-pressed={isActive}
-                        title={`${pl.name} (${pl.tracks.length} tracks)`}
-                        onClick={() => handleSidebarPackClick(pl.id)}
-                        className="sidebar-cat-btn flex-1 min-w-0 text-left px-3 py-2 flex items-center gap-2.5 cursor-pointer"
-                      >
-                        <div
-                          className={`w-8 h-8 rounded-lg shrink-0 flex items-center justify-center font-mono text-[10px] font-bold tracking-tight transition-all ${
-                            isActive
-                              ? 'bg-cyanNeon-500/20 text-cyanNeon-300 border border-cyanNeon-400/50'
-                              : 'bg-white/[0.04] text-slate-400 border border-white/[0.06] group-hover:text-white'
-                          }`}
-                        >
-                          {mixMode && isActive ? (
-                            <Check size={14} aria-hidden="true" />
-                          ) : (
-                            SOURCE_SHORT_TAG[pl.source]
-                          )}
-                        </div>
-                        <div className="sidebar-collapsible-text truncate">
-                          <div
-                            className={`text-xs font-semibold truncate ${
-                              isActive ? 'text-white' : 'text-slate-300'
-                            }`}
-                          >
-                            {pl.name}
-                          </div>
-                          <div className="text-[11px] text-slate-500 truncate">
-                            {(() => {
-                              const activeLen = getActiveCustomTracks(pl).length;
-                              return activeLen < pl.tracks.length
-                                ? `${activeLen}/${pl.tracks.length} active`
-                                : `${pl.tracks.length} tracks`;
-                            })()}
-                          </div>
-                        </div>
-                      </button>
-
-                      <div className="sidebar-collapsible-text flex items-center gap-0.5 mr-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
-                        <button
-                          type="button"
-                          aria-label={`Manage songs in ${pl.name}`}
-                          title="View, select, or remove songs"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openManagePack(pl.id);
-                          }}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-cyanNeon-300 hover:bg-cyanNeon-500/15 transition cursor-pointer"
-                        >
-                          <SlidersHorizontal size={13} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Add songs to ${pl.name}`}
-                          title="Merge another playlist into this pack"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setMobileSidebarOpen(false);
-                            setImportTargetId(pl.id);
-                            setImportOpen(true);
-                          }}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-cyanNeon-300 hover:bg-cyanNeon-500/15 transition cursor-pointer"
-                        >
-                          <Plus size={13} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Remove ${pl.name}`}
-                          title="Remove playlist"
-                          onClick={(e) => handleDeleteCustomPlaylist(e, pl.id)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
-                        >
-                          <Trash2 size={13} aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </nav>
-            </div>
-          )}
-
-          {/* Built-In Categories Section */}
-          <div>
-            <div className="sidebar-collapsible-text flex items-center justify-between px-1.5 mb-2 gap-1">
-              <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-slate-500">
-                Categories
-              </span>
-              <button
-                type="button"
-                aria-pressed={mixMode}
-                onClick={() => setMixMode((prev) => !prev)}
-                title="Toggle multi-pack mixing (combine 2 or more packs together)"
-                className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold uppercase tracking-wider border transition cursor-pointer ${
-                  mixMode || isMultiPack
-                    ? 'bg-cyanNeon-500/20 border-cyanNeon-400/50 text-cyanNeon-300'
-                    : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white hover:border-white/25'
-                }`}
-              >
-                {mixMode ? 'Mixing ✓' : '+ Mix'}
-              </button>
-            </div>
-
-            <nav className="flex flex-col gap-1" aria-label="Music Categories">
-              {CATEGORIES.map((cat) => {
-                const isActive = selectedPackIds.includes(cat.id);
-                const count = categoryCounts[cat.id];
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    aria-pressed={isActive}
-                    title={`${cat.name} (${count} tracks)`}
-                    onClick={() => handleSidebarPackClick(cat.id)}
-                    className={`sidebar-cat-btn w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between gap-2 group relative cursor-pointer ${
-                      isActive
-                        ? 'bg-cyanNeon-500/[0.12] border border-cyanNeon-400/40 text-white shadow-[inset_0_0_20px_rgba(6,182,212,0.1)]'
-                        : 'border border-transparent hover:bg-white/[0.04] text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div
-                        className={`w-8 h-8 rounded-lg shrink-0 flex items-center justify-center font-mono text-[10px] font-bold tracking-tight transition-all ${
-                          isActive
-                            ? 'bg-cyanNeon-500/20 text-cyanNeon-300 border border-cyanNeon-400/50 shadow-[0_0_12px_rgba(6,182,212,0.28)]'
-                            : 'bg-white/[0.04] text-slate-400 border border-white/[0.06] group-hover:text-white group-hover:border-white/15'
-                        }`}
-                      >
-                        {mixMode && cat.id !== 'all-india' ? (
-                          isActive ? (
-                            <Check size={14} aria-hidden="true" />
-                          ) : (
-                            <span
-                              className="w-3 h-3 rounded border border-slate-500"
-                              aria-hidden="true"
-                            />
-                          )
-                        ) : (
-                          cat.shortTag
-                        )}
-                      </div>
-                      <div className="sidebar-collapsible-text truncate">
-                        <div
-                          className={`text-xs font-semibold truncate ${
-                            isActive ? 'text-white' : 'text-slate-300'
-                          }`}
-                        >
-                          {cat.name}
-                        </div>
-                        <div className="text-[11px] text-slate-500 truncate">
-                          {cat.subtitle} &middot; {count} tracks
-                        </div>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-        </div>
-
-        {/* Bottom Sidebar Status Card & Keyboard Shortcuts */}
-        <div className="sidebar-footer-card pt-3 border-t border-white/[0.07] flex flex-col gap-2">
-          <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-3">
-            <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="text-xs font-semibold text-white truncate">
-                {activePackName}
-              </span>
-              <span className="text-[11px] font-mono text-cyanNeon-400 shrink-0">
-                {activeCount} tracks
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed">
-              {activePackDesc}
-            </p>
-            {isMultiPack && (
+              {/* Import Playlist Button */}
               <button
                 type="button"
                 onClick={() => {
-                  setMixMode(false);
-                  void applyPackSelection(['all-india']);
+                  setMobileSidebarOpen(false);
+                  setImportTargetId(null);
+                  setImportOpen(true);
                 }}
-                className="mt-2 w-full py-1.5 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-semibold text-slate-200 inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                title="Import Playlist Link (Apple Music, YouTube, Spotify)"
+                className="analog-btn sidebar-cat-btn w-full px-3 py-2 bg-espresso hover:bg-umber border border-bronze hover:border-terracotta text-cream font-mono text-[11px] uppercase tracking-wider flex items-center gap-2.5 cursor-pointer"
               >
-                Clear Mix (Play All India)
-              </button>
-            )}
-            {activeCustom && (
-              <button
-                type="button"
-                onClick={() => openManagePack(activeCustom.id)}
-                className="mt-2 w-full py-1.5 px-2.5 rounded-lg bg-cyanNeon-500/10 hover:bg-cyanNeon-500/20 border border-cyanNeon-400/25 text-[11px] font-semibold text-cyanNeon-300 inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
-              >
-                <SlidersHorizontal size={12} aria-hidden="true" />
-                <span>Manage Tracks</span>
-              </button>
-            )}
-          </div>
-
-          <div className="px-1 flex items-center justify-between text-[11px] text-slate-500">
-            <div className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 font-mono text-[10px] bg-white/[0.06] border border-white/10 rounded text-slate-300">
-                Space
-              </kbd>
-              <span>Play</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 font-mono text-[10px] bg-white/[0.06] border border-white/10 rounded text-slate-300">
-                S
-              </kbd>
-              <span>Skip</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 font-mono text-[10px] bg-white/[0.06] border border-white/10 rounded text-slate-300">
-                [
-              </kbd>
-              <span>Rail</span>
-            </div>
-          </div>
-        </div>
-        </aside>
-      )}
-
-      {/* RIGHT MAIN WORKSPACE */}
-      <div className="relative z-10 flex-1 flex flex-col min-h-screen lg:h-[100dvh] lg:overflow-hidden">
-        {/* 2. TOP NAVIGATION BAR */}
-        <header className="w-full shrink-0 px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.06] bg-[#0B0D14]/85 backdrop-blur-md">
-          <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
-            {appMode === 'solo' ? (
-              <>
-                <button
-                  type="button"
-                  aria-label="Open Categories"
-                  onClick={() => setMobileSidebarOpen(true)}
-                  className="lg:hidden p-2 rounded-xl bg-white/[0.05] border border-white/10 text-slate-200 hover:bg-white/10 cursor-pointer"
-                >
-                  <Menu size={16} aria-hidden="true" />
-                </button>
-
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-cyanNeon-500/[0.1] border border-cyanNeon-400/30 shadow-[inset_0_0_16px_rgba(6,182,212,0.08)]">
-                  <span className="w-2 h-2 rounded-full bg-cyanNeon-400 shadow-[0_0_8px_#22D3EE]" />
-                  <span className="font-mono text-[11px] sm:text-xs font-semibold uppercase tracking-[0.11em] text-cyanNeon-300">
-                    {activePackName.toUpperCase()} — {activeCount} TRACKS
-                  </span>
-                </div>
-
-                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#131722] border border-white/[0.08]">
-                  <span className="font-mono text-[11px] sm:text-xs font-semibold uppercase tracking-[0.11em] text-slate-200">
-                    ROUND {roundNumber}
-                  </span>
-                </div>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => switchAppMode('home')}
-                className="flex items-center gap-2.5 text-left cursor-pointer group"
-                title="SurSnap Home Hub"
-              >
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyanNeon-400 via-cyanNeon-500 to-cyanNeon-700 flex items-center justify-center border border-white/25 group-hover:brightness-110 transition">
-                  <span className="font-display font-extrabold text-[11px] tracking-tight text-[#041318]">
-                    0.1s
-                  </span>
-                </div>
-                <span className="font-display font-extrabold text-sm tracking-tight text-white">
-                  SurSnap
+                <span className="w-7 h-7 shrink-0 bg-terracotta text-cream flex items-center justify-center">
+                  <Plus size={15} aria-hidden="true" />
+                </span>
+                <span className="sidebar-collapsible-text truncate">
+                  Import Playlist
                 </span>
               </button>
-            )}
 
-            {/* Compact Single-Row Primary Navigation */}
-            <nav
-              aria-label="Primary"
-              className="inline-flex items-center p-0.5 rounded-xl bg-[#131722] border border-white/[0.08] gap-0.5"
-            >
-              {(
-                [
-                  { id: 'home', label: 'Home', icon: Home },
-                  { id: 'solo', label: '0.1s Snap', icon: Radio },
-                  { id: 'multiplayer', label: 'Live Rooms', icon: Users },
-                ] as const
-              ).map((item) => {
-                const Icon = item.icon;
-                const isActive = appMode === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-current={isActive ? 'page' : undefined}
-                    onClick={() => switchAppMode(item.id)}
-                    className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
-                      isActive
-                        ? 'bg-cyanNeon-500/20 text-cyanNeon-200 border border-cyanNeon-400/50 underline underline-offset-4 decoration-cyanNeon-400/80'
-                        : 'text-slate-400 hover:text-white border border-transparent'
-                    }`}
-                  >
-                    <Icon size={13} aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
+              {/* Imported Custom Playlists */}
+              {customPlaylists.length > 0 && (
+                <div>
+                  <div className="sidebar-collapsible-text flex items-center justify-between px-1 mb-2">
+                    <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-clay">
+                      Imported
+                    </span>
+                    <span className="text-[10px] font-mono text-sand">
+                      {customPlaylists.length} PACK{customPlaylists.length > 1 ? 'S' : ''}
+                    </span>
+                  </div>
 
-              {/* Compact Arcade Switcher Dropdown */}
-              <div ref={arcadeMenuRef} className="relative">
-                {(() => {
-                  const arcadeModes = [
-                    { id: 'scale-duel', label: 'Scale Duel', icon: Scale },
-                    { id: 'emoji-movies', label: 'Cinema Emoji', icon: Film },
-                    { id: 'timeline', label: 'Song Timeline', icon: CalendarClock },
-                    { id: 'artist-snap', label: 'Artist Blitz', icon: Mic2 },
-                  ] as const;
-                  const activeArcade = arcadeModes.find((m) => m.id === appMode);
-                  return (
-                    <>
-                      <button
-                        type="button"
-                        aria-expanded={arcadeMenuOpen}
-                        aria-haspopup="menu"
-                        onClick={() => setArcadeMenuOpen((prev) => !prev)}
-                        className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
-                          activeArcade
-                            ? 'bg-cyanNeon-500/20 text-cyanNeon-200 border border-cyanNeon-400/50'
-                            : 'text-slate-300 hover:text-white border border-transparent'
-                        }`}
-                      >
-                        <Gamepad2 size={13} aria-hidden="true" />
-                        <span>{activeArcade ? activeArcade.label : 'Arcade'}</span>
-                        <ChevronDown size={12} aria-hidden="true" />
-                      </button>
-
-                      {arcadeMenuOpen && (
+                  <nav className="flex flex-col gap-1" aria-label="Imported Playlists">
+                    {customPlaylists.map((pl) => {
+                      const isActive = selectedPackIds.includes(pl.id);
+                      return (
                         <div
-                          role="menu"
-                          className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-56 rounded-xl bg-[#101420] border border-white/[0.12] shadow-2xl p-1.5 z-50 flex flex-col gap-0.5"
-                        >
-                          {arcadeModes.map((item) => {
-                            const Icon = item.icon;
-                            const isCurrent = appMode === item.id;
-                            return (
-                              <button
-                                key={item.id}
-                                type="button"
-                                role="menuitem"
-                                onClick={() => switchAppMode(item.id)}
-                                className={`w-full px-3 py-2 rounded-lg text-left text-xs font-semibold inline-flex items-center gap-2 transition cursor-pointer ${
-                                  isCurrent
-                                    ? 'bg-cyanNeon-500/20 text-cyanNeon-200'
-                                    : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
-                                }`}
-                              >
-                                <Icon size={14} aria-hidden="true" />
-                                <span>{item.label}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
-            </nav>
-          </div>
-
-          <div className="flex items-center gap-2.5 ml-auto">
-            {appMode === 'solo' && (
-              <div
-                className="px-3.5 py-1.5 rounded-xl bg-[#131722] border border-white/[0.08] flex items-center gap-3.5 shadow-md"
-                aria-label="Session score and streak"
-              >
-                <div className="flex items-center gap-1.5" title="Current Streak">
-                  <Flame
-                    size={15}
-                    className="text-cyanNeon-400 drop-shadow-[0_0_8px_rgba(34,211,238,0.6)]"
-                    aria-hidden="true"
-                  />
-                  <span className="font-mono font-bold text-xs sm:text-sm text-white">
-                    {stats.streak}
-                  </span>
-                </div>
-
-                <div className="w-px h-3.5 bg-white/10" />
-
-                <div className="flex items-center gap-1.5" title="Total Points">
-                  <Award
-                    size={15}
-                    className="text-cyanNeon-300"
-                    aria-hidden="true"
-                  />
-                  <span className="font-mono font-bold text-xs sm:text-sm text-white">
-                    {stats.points}{' '}
-                    <span className="text-slate-400 font-normal">pts</span>
-                  </span>
-                </div>
-              </div>
-            )}
-
-            <VolumeControl
-              volumePercent={audioPrefs.volumePercent}
-              muted={audioPrefs.muted}
-              onChangeVolume={handleChangeVolume}
-              onToggleMute={handleToggleMute}
-            />
-
-            <button
-              type="button"
-              aria-label="How to Play"
-              onClick={() => setHelpOpen(true)}
-              className="w-9 h-9 rounded-xl bg-[#131722] hover:bg-cyanNeon-500/15 border border-white/[0.09] hover:border-cyanNeon-400/35 flex items-center justify-center text-slate-300 hover:text-cyanNeon-300 transition active:scale-95 cursor-pointer"
-            >
-              <HelpCircle size={17} aria-hidden="true" />
-            </button>
-          </div>
-        </header>
-
-        {/* 3. FULL-BLEED WORKSPACE STAGE */}
-        <main
-          className={`flex-1 flex flex-col p-3 sm:p-4 lg:p-4 overflow-y-auto ${
-            appMode === 'solo' ? 'lg:overflow-visible' : 'lg:overflow-y-auto'
-          }`}
-        >
-          <div className="w-full max-w-[1360px] mx-auto flex-1 rounded-2xl bg-gradient-to-b from-[#111520]/95 to-[#0C0F17]/98 border border-white/[0.08] shadow-[0_24px_64px_-16px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] px-4 sm:px-8 lg:px-10 pt-4 sm:pt-5 pb-4 flex flex-col justify-start relative">
-            <div className="absolute inset-x-16 top-0 h-px bg-gradient-to-r from-transparent via-cyanNeon-400/50 to-transparent" />
-
-            {appMode === 'home' ? (
-              <Suspense
-                fallback={
-                  <div className="py-16 text-center text-xs font-mono text-slate-400">
-                    Loading SurSnap Arcade...
-                  </div>
-                }
-              >
-                <HomeHubView
-                  stats={stats}
-                  customPackCount={customPlaylists.length}
-                  timelineBestScore={arcadeScores.timelineBest}
-                  artistBestScore={arcadeScores.artistBest}
-                  scaleBestStreak={arcadeScores.scaleBest}
-                  emojiBestScore={arcadeScores.emojiBest}
-                  onLaunchMode={(mode, preset) => switchAppMode(mode, preset)}
-                />
-              </Suspense>
-            ) : appMode === 'timeline' ? (
-              <Suspense
-                fallback={
-                  <div className="py-16 text-center text-xs font-mono text-slate-400">
-                    Loading Song Timeline...
-                  </div>
-                }
-              >
-                <TimelineGameView
-                  audioEngine={arcadeEngine}
-                  onBackHome={() => switchAppMode('home')}
-                />
-              </Suspense>
-            ) : appMode === 'artist-snap' ? (
-              <Suspense
-                fallback={
-                  <div className="py-16 text-center text-xs font-mono text-slate-400">
-                    Loading Artist Blitz...
-                  </div>
-                }
-              >
-                <ArtistBlitzView
-                  audioEngine={arcadeEngine}
-                  onBackHome={() => switchAppMode('home')}
-                />
-              </Suspense>
-            ) : appMode === 'scale-duel' ? (
-              <Suspense
-                fallback={
-                  <div className="py-16 text-center text-xs font-mono text-slate-400">
-                    Loading Scale Duel...
-                  </div>
-                }
-              >
-                <ScaleDuelView onBackHome={() => switchAppMode('home')} />
-              </Suspense>
-            ) : appMode === 'emoji-movies' ? (
-              <Suspense
-                fallback={
-                  <div className="py-16 text-center text-xs font-mono text-slate-400">
-                    Loading Cinema Emoji Quiz...
-                  </div>
-                }
-              >
-                <EmojiMoviesView onBackHome={() => switchAppMode('home')} />
-              </Suspense>
-            ) : appMode === 'multiplayer' ? (
-              mpRoom ? (
-                <MultiplayerRoomView
-                  room={mpRoom}
-                  myPlayerId={mpPlayerId}
-                  clockOffsetMs={mpClockOffsetMs}
-                  customPlaylists={customPlaylists}
-                  feedback={mpFeedback}
-                  errorMessage={mpError}
-                  audioEngine={mpEngine}
-                  playFromCheckpoint={playFromCheckpoint}
-                  onToggleCheckpoint={handleToggleCheckpoint}
-                  onUpdateSettings={(settings, customTracks) =>
-                    getMpClient().updateSettings(settings, customTracks)
-                  }
-                  onStartMatch={() => getMpClient().startMatch()}
-                  onRoundReady={(roundIdx) => getMpClient().markRoundReady(roundIdx)}
-                  onSubmitGuess={(roundIdx, suggestion) =>
-                    getMpClient().submitGuess(roundIdx, {
-                      id: suggestion.id,
-                      title: suggestion.title,
-                      trackName: suggestion.trackName,
-                      artistName: suggestion.artistName,
-                    })
-                  }
-                  onSubmitArtistChoice={(roundIdx, choiceIndex) =>
-                    getMpClient().submitArtistChoice(roundIdx, choiceIndex)
-                  }
-                  onSubmitTimelineSlot={(roundIdx, slotIndex) =>
-                    getMpClient().submitTimelineSlot(roundIdx, slotIndex)
-                  }
-                  onSwitchTeam={(team) => getMpClient().switchTeam(team)}
-                  onSkipStep={(roundIdx) => getMpClient().skipStep(roundIdx)}
-                  onHostForceSkip={(roundIdx) => getMpClient().hostForceSkip(roundIdx)}
-                  onKickPlayer={(targetPlayerId) => getMpClient().kickPlayer(targetPlayerId)}
-                  onBuzzIn={(roundIdx) => getMpClient().buzzIn(roundIdx)}
-                  onNextRound={() => getMpClient().nextRound()}
-                  onPlayAgain={() => getMpClient().playAgain()}
-                  onLeaveRoom={handleMpLeaveRoom}
-                />
-              ) : (
-                <MultiplayerLobby
-                  customPlaylists={customPlaylists}
-                  initialCode={initialRoomParam}
-                  initialNickname={savedMpSession?.nickname ?? ''}
-                  busy={mpBusy}
-                  errorMessage={mpError}
-                  onClearError={() => setMpError(null)}
-                  onCreateRoom={handleMpCreateRoom}
-                  onJoinRoom={handleMpJoinRoom}
-                />
-              )
-            ) : (
-              <>
-
-            {importNotice && (
-              <div className="w-full max-w-[960px] mx-auto mb-3 px-3.5 py-2 rounded-xl bg-cyanNeon-500/[0.1] border border-cyanNeon-400/30 flex items-center justify-between gap-3 text-xs text-cyanNeon-300">
-                <span>{importNotice}</span>
-                <button
-                  type="button"
-                  aria-label="Dismiss notice"
-                  onClick={() => setImportNotice(null)}
-                  className="text-cyanNeon-300/80 hover:text-white p-0.5 rounded cursor-pointer"
-                >
-                  <X size={14} aria-hidden="true" />
-                </button>
-              </div>
-            )}
-
-            <AudioPlayerCard
-              phase={phase}
-              attemptIndex={attemptIndex}
-              selectedStep={selectedStep}
-              guesses={guesses}
-              isPlaying={isPlaying}
-              elapsedSec={elapsedSec}
-              playFromCheckpoint={playFromCheckpoint}
-              hookMode={soloHookMode}
-              bufferDurationSec={audioBuffer?.duration ?? MAX_PREVIEW_SECONDS}
-              errorMessage={errorMessage}
-              onSelectStep={handleSelectStepTile}
-              onTogglePlay={handleTogglePlay}
-              onToggleCheckpoint={handleToggleCheckpoint}
-              onToggleHookMode={handleToggleSoloHookMode}
-              onSkip={handleSkip}
-              onGiveUp={handleGiveUp}
-              onRetry={handleNextSong}
-            />
-
-            <GuessInput
-              catalog={searchCatalog}
-              extras={extraSongs}
-              activeCategory={selectedPackIds[0] ?? 'all-india'}
-              activeCategories={selectedPackIds.filter((id) => isBuiltinPackId(id))}
-              disabled={phase !== 'playing'}
-              inputRef={searchInputRef}
-              onSelectGuess={handleSelectGuess}
-            />
-
-            {(phase === 'won' || phase === 'lost') && (
-              <section
-                aria-label="Round result"
-                className={`w-full max-w-[960px] mx-auto mt-4 rounded-2xl p-4 shadow-xl transition-all border ${
-                  phase === 'won'
-                    ? 'bg-[#111924] border-cyanNeon-400/40'
-                    : 'bg-[#1B1419] border-rose-500/35'
-                }`}
-              >
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-4 min-w-0">
-                    {displayArt ? (
-                      <img
-                        src={displayArt}
-                        alt={`${displayTitle} album cover`}
-                        className="w-14 h-14 rounded-xl object-cover shrink-0 border border-white/10"
-                      />
-                    ) : (
-                      <div
-                        className={`w-12 h-12 rounded-xl flex items-center justify-center font-display font-bold text-lg shrink-0 border ${
-                          phase === 'won'
-                            ? 'bg-cyanNeon-500/20 border-cyanNeon-400/45 text-cyanNeon-300'
-                            : 'bg-rose-500/15 border-rose-500/35 text-rose-400'
-                        }`}
-                      >
-                        {phase === 'won' ? (
-                          <Check size={20} aria-hidden="true" />
-                        ) : (
-                          <X size={20} aria-hidden="true" />
-                        )}
-                      </div>
-                    )}
-
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider border ${
-                            phase === 'won'
-                              ? 'bg-cyanNeon-500/15 text-cyanNeon-300 border-cyanNeon-400/30'
-                              : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                          key={pl.id}
+                          className={`group relative border transition flex items-center ${
+                            isActive
+                              ? 'bg-umber border-terracotta text-cream'
+                              : 'border-transparent hover:bg-umber/60 text-sand hover:text-cream'
                           }`}
                         >
-                          {phase === 'won'
-                            ? `SOLVED IN ${ATTEMPT_DURATIONS[guesses.length - 1] ?? 0.1}S`
-                            : guesses.length >= ATTEMPT_DURATIONS.length
-                              ? 'OUT OF SNIPPETS'
-                              : 'TRACK REVEALED'}
-                        </span>
-                        {phase === 'won' && (
-                          <span className="font-mono text-xs text-cyanNeon-300 font-bold">
-                            +{earnedPoints} pts
+                          <button
+                            type="button"
+                            aria-pressed={isActive}
+                            title={`${pl.name} (${pl.tracks.length} tracks)`}
+                            onClick={() => handleSidebarPackClick(pl.id)}
+                            className="sidebar-cat-btn flex-1 min-w-0 text-left px-2.5 py-2 flex items-center gap-2.5 cursor-pointer"
+                          >
+                            <div
+                              className={`w-7 h-7 shrink-0 flex items-center justify-center font-mono text-[10px] font-bold border ${
+                                isActive
+                                  ? 'bg-terracotta text-cream border-terracotta'
+                                  : 'bg-espresso text-sand border-brass-taupe'
+                              }`}
+                            >
+                              {mixMode && isActive ? (
+                                <Check size={13} aria-hidden="true" />
+                              ) : (
+                                SOURCE_SHORT_TAG[pl.source]
+                              )}
+                            </div>
+                            <div className="sidebar-collapsible-text truncate">
+                              <div className="text-xs font-semibold truncate text-cream">
+                                {pl.name}
+                              </div>
+                              <div className="text-[11px] text-clay truncate">
+                                {(() => {
+                                  const activeLen = getActiveCustomTracks(pl).length;
+                                  return activeLen < pl.tracks.length
+                                    ? `${activeLen}/${pl.tracks.length} active`
+                                    : `${pl.tracks.length} tracks`;
+                                })()}
+                              </div>
+                            </div>
+                          </button>
+
+                          <div className="sidebar-collapsible-text flex items-center gap-0.5 mr-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
+                            <button
+                              type="button"
+                              aria-label={`Manage songs in ${pl.name}`}
+                              title="View, select, or remove songs"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openManagePack(pl.id);
+                              }}
+                              className="p-1 text-sand hover:text-ochre cursor-pointer"
+                            >
+                              <SlidersHorizontal size={12} aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Add songs to ${pl.name}`}
+                              title="Merge another playlist"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setMobileSidebarOpen(false);
+                                setImportTargetId(pl.id);
+                                setImportOpen(true);
+                              }}
+                              className="p-1 text-sand hover:text-ochre cursor-pointer"
+                            >
+                              <Plus size={12} aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${pl.name}`}
+                              title="Remove playlist"
+                              onClick={(e) => handleDeleteCustomPlaylist(e, pl.id)}
+                              className="p-1 text-clay hover:text-rust cursor-pointer"
+                            >
+                              <Trash2 size={12} aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </nav>
+                </div>
+              )}
+
+              {/* Built-In Categories Section */}
+              <div>
+                <div className="sidebar-collapsible-text flex items-center justify-between px-1 mb-2 gap-1">
+                  <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-clay">
+                    Categories
+                  </span>
+                  <button
+                    type="button"
+                    aria-pressed={mixMode}
+                    onClick={() => setMixMode((prev) => !prev)}
+                    title="Toggle multi-pack mixing (combine 2+ packs)"
+                    className={`px-2 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wider border transition cursor-pointer ${
+                      mixMode || isMultiPack
+                        ? 'bg-ochre text-espresso border-ochre'
+                        : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
+                    }`}
+                  >
+                    {mixMode ? 'Mixing' : '+ Mix'}
+                  </button>
+                </div>
+
+                <nav className="flex flex-col gap-1" aria-label="Music Categories">
+                  {CATEGORIES.map((cat) => {
+                    const isActive = selectedPackIds.includes(cat.id);
+                    const count = categoryCounts[cat.id];
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        title={`${cat.name} (${count} tracks)`}
+                        onClick={() => handleSidebarPackClick(cat.id)}
+                        className={`sidebar-cat-btn w-full text-left px-2.5 py-2 border transition flex items-center justify-between gap-2 cursor-pointer ${
+                          isActive
+                            ? 'bg-umber border-terracotta text-cream'
+                            : 'border-transparent hover:bg-umber/60 text-sand hover:text-cream'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className={`w-7 h-7 shrink-0 flex items-center justify-center font-mono text-[10px] font-bold border ${
+                              isActive
+                                ? 'bg-terracotta text-cream border-terracotta'
+                                : 'bg-espresso text-sand border-brass-taupe'
+                            }`}
+                          >
+                            {mixMode && cat.id !== 'all-india' ? (
+                              isActive ? (
+                                <Check size={13} aria-hidden="true" />
+                              ) : (
+                                <span
+                                  className="w-3 h-3 border border-clay"
+                                  aria-hidden="true"
+                                />
+                              )
+                            ) : (
+                              cat.shortTag
+                            )}
+                          </div>
+                          <div className="sidebar-collapsible-text truncate">
+                            <div className="text-xs font-semibold truncate text-cream">
+                              {cat.name}
+                            </div>
+                            <div className="text-[11px] text-clay truncate">
+                              {cat.subtitle} ({count})
+                            </div>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+            </div>
+
+            {/* Bottom Sidebar Status Card & Shortcuts */}
+            <div className="sidebar-footer-card pt-3 border-t border-brass-taupe flex flex-col gap-2">
+              <div className="bg-espresso border border-brass-taupe p-3">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="text-xs font-semibold text-cream truncate">
+                    {activePackName}
+                  </span>
+                  <span className="text-[11px] font-mono text-ochre shrink-0 tabular-nums">
+                    {activeCount} tracks
+                  </span>
+                </div>
+                <p className="text-[11px] text-sand leading-relaxed">
+                  {activePackDesc}
+                </p>
+                {isMultiPack && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMixMode(false);
+                      void applyPackSelection(['all-india']);
+                    }}
+                    className="mt-2 w-full py-1.5 px-2.5 bg-umber hover:bg-brass-taupe border border-bronze text-[11px] font-mono uppercase text-cream cursor-pointer"
+                  >
+                    Clear Mix (All India)
+                  </button>
+                )}
+                {activeCustom && (
+                  <button
+                    type="button"
+                    onClick={() => openManagePack(activeCustom.id)}
+                    className="mt-2 w-full py-1.5 px-2.5 bg-mahogany hover:bg-umber border border-ochre text-[11px] font-mono uppercase text-ochre inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <SlidersHorizontal size={12} aria-hidden="true" />
+                    <span>Manage Tracks</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="px-1 flex items-center justify-between text-[11px] text-clay font-mono">
+                <div className="flex items-center gap-1">
+                  <kbd className="px-1.5 py-0.5 text-[10px] bg-espresso border border-brass-taupe text-cream">
+                    Space
+                  </kbd>
+                  <span>Play</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <kbd className="px-1.5 py-0.5 text-[10px] bg-espresso border border-brass-taupe text-cream">
+                    S
+                  </kbd>
+                  <span>Skip</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <kbd className="px-1.5 py-0.5 text-[10px] bg-espresso border border-brass-taupe text-cream">
+                    [
+                  </kbd>
+                  <span>Rail</span>
+                </div>
+              </div>
+            </div>
+          </aside>
+        )}
+
+        {/* RIGHT MAIN WORKSPACE STAGE */}
+        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          {appMode === 'home' ? (
+            <Suspense
+              fallback={
+                <div className="py-16 text-center font-mono text-xs text-sand">
+                  Loading Mehfil Studio...
+                </div>
+              }
+            >
+              <HomeHubView
+                stats={stats}
+                customPackCount={customPlaylists.length}
+                timelineBestScore={arcadeScores.timelineBest}
+                artistBestScore={arcadeScores.artistBest}
+                scaleBestStreak={arcadeScores.scaleBest}
+                emojiBestScore={arcadeScores.emojiBest}
+                onLaunchMode={(mode, preset) => switchAppMode(mode, preset)}
+              />
+            </Suspense>
+          ) : appMode === 'timeline' ? (
+            <Suspense
+              fallback={
+                <div className="py-16 text-center font-mono text-xs text-sand">
+                  Loading Song Timeline...
+                </div>
+              }
+            >
+              <TimelineGameView
+                audioEngine={arcadeEngine}
+                onBackHome={() => switchAppMode('home')}
+              />
+            </Suspense>
+          ) : appMode === 'artist-snap' ? (
+            <Suspense
+              fallback={
+                <div className="py-16 text-center font-mono text-xs text-sand">
+                  Loading Artist Blitz...
+                </div>
+              }
+            >
+              <ArtistBlitzView
+                audioEngine={arcadeEngine}
+                onBackHome={() => switchAppMode('home')}
+              />
+            </Suspense>
+          ) : appMode === 'scale-duel' ? (
+            <Suspense
+              fallback={
+                <div className="py-16 text-center font-mono text-xs text-sand">
+                  Loading Scale Duel...
+                </div>
+              }
+            >
+              <ScaleDuelView onBackHome={() => switchAppMode('home')} />
+            </Suspense>
+          ) : appMode === 'emoji-movies' ? (
+            <Suspense
+              fallback={
+                <div className="py-16 text-center font-mono text-xs text-sand">
+                  Loading Cinema Emoji Quiz...
+                </div>
+              }
+            >
+              <EmojiMoviesView onBackHome={() => switchAppMode('home')} />
+            </Suspense>
+          ) : appMode === 'multiplayer' ? (
+            mpRoom ? (
+              <MultiplayerRoomView
+                room={mpRoom}
+                myPlayerId={mpPlayerId}
+                clockOffsetMs={mpClockOffsetMs}
+                customPlaylists={customPlaylists}
+                feedback={mpFeedback}
+                errorMessage={mpError}
+                audioEngine={mpEngine}
+                playFromCheckpoint={playFromCheckpoint}
+                onToggleCheckpoint={handleToggleCheckpoint}
+                onUpdateSettings={(settings, customTracks) =>
+                  getMpClient().updateSettings(settings, customTracks)
+                }
+                onStartMatch={() => getMpClient().startMatch()}
+                onRoundReady={(roundIdx) => getMpClient().markRoundReady(roundIdx)}
+                onSubmitGuess={(roundIdx, suggestion) =>
+                  getMpClient().submitGuess(roundIdx, {
+                    id: suggestion.id,
+                    title: suggestion.title,
+                    trackName: suggestion.trackName,
+                    artistName: suggestion.artistName,
+                  })
+                }
+                onSubmitArtistChoice={(roundIdx, choiceIndex) =>
+                  getMpClient().submitArtistChoice(roundIdx, choiceIndex)
+                }
+                onSubmitTimelineSlot={(roundIdx, slotIndex) =>
+                  getMpClient().submitTimelineSlot(roundIdx, slotIndex)
+                }
+                onSwitchTeam={(team) => getMpClient().switchTeam(team)}
+                onSkipStep={(roundIdx) => getMpClient().skipStep(roundIdx)}
+                onHostForceSkip={(roundIdx) => getMpClient().hostForceSkip(roundIdx)}
+                onKickPlayer={(targetPlayerId) => getMpClient().kickPlayer(targetPlayerId)}
+                onBuzzIn={(roundIdx) => getMpClient().buzzIn(roundIdx)}
+                onNextRound={() => getMpClient().nextRound()}
+                onPlayAgain={() => getMpClient().playAgain()}
+                onLeaveRoom={handleMpLeaveRoom}
+              />
+            ) : (
+              <MultiplayerLobby
+                customPlaylists={customPlaylists}
+                initialCode={initialRoomParam}
+                initialNickname={savedMpSession?.nickname ?? ''}
+                busy={mpBusy}
+                errorMessage={mpError}
+                onClearError={() => setMpError(null)}
+                onCreateRoom={handleMpCreateRoom}
+                onJoinRoom={handleMpJoinRoom}
+              />
+            )
+          ) : (
+            <div className="border border-brass-taupe bg-mahogany p-5 sm:p-8 flex flex-col gap-5">
+              {/* Solo Strip Status */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-brass-taupe font-mono text-[11px] uppercase tracking-[0.11em]">
+                <div className="flex items-center gap-2 text-ochre">
+                  <span className="w-2 h-2 bg-terracotta inline-block" />
+                  <span>
+                    {activePackName.toUpperCase()} ({activeCount} TRACKS)
+                  </span>
+                </div>
+                <div className="text-sand tabular-nums">
+                  REEL #{String(roundNumber).padStart(3, '0')}
+                </div>
+              </div>
+
+              {importNotice && (
+                <div className="px-3.5 py-2 bg-espresso border border-ochre flex items-center justify-between gap-3 text-xs text-ochre">
+                  <span>{importNotice}</span>
+                  <button
+                    type="button"
+                    aria-label="Dismiss notice"
+                    onClick={() => setImportNotice(null)}
+                    className="text-sand hover:text-cream p-0.5 cursor-pointer"
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+
+              <AudioPlayerCard
+                phase={phase}
+                attemptIndex={attemptIndex}
+                selectedStep={selectedStep}
+                guesses={guesses}
+                isPlaying={isPlaying}
+                elapsedSec={elapsedSec}
+                playFromCheckpoint={playFromCheckpoint}
+                hookMode={soloHookMode}
+                bufferDurationSec={audioBuffer?.duration ?? MAX_PREVIEW_SECONDS}
+                errorMessage={errorMessage}
+                onSelectStep={handleSelectStepTile}
+                onTogglePlay={handleTogglePlay}
+                onToggleCheckpoint={handleToggleCheckpoint}
+                onToggleHookMode={handleToggleSoloHookMode}
+                onSkip={handleSkip}
+                onGiveUp={handleGiveUp}
+                onRetry={handleNextSong}
+              />
+
+              <GuessInput
+                catalog={searchCatalog}
+                extras={extraSongs}
+                activeCategory={selectedPackIds[0] ?? 'all-india'}
+                activeCategories={selectedPackIds.filter((id) => isBuiltinPackId(id))}
+                disabled={phase !== 'playing'}
+                inputRef={searchInputRef}
+                onSelectGuess={handleSelectGuess}
+              />
+
+              {(phase === 'won' || phase === 'lost') && (
+                <section
+                  aria-label="Round result"
+                  className={`w-full max-w-[920px] mx-auto mt-2 p-5 border transition-all ${
+                    phase === 'won'
+                      ? 'bg-espresso border-sage'
+                      : 'bg-espresso border-rust'
+                  }`}
+                >
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-4 min-w-0">
+                      {displayArt ? (
+                        <img
+                          src={displayArt}
+                          alt={`${displayTitle} album cover`}
+                          className="w-14 h-14 object-cover shrink-0 border border-brass-taupe"
+                        />
+                      ) : (
+                        <div
+                          className={`w-12 h-12 flex items-center justify-center shrink-0 border ${
+                            phase === 'won'
+                              ? 'bg-sage/20 border-sage text-sage'
+                              : 'bg-rust/20 border-rust text-rust'
+                          }`}
+                        >
+                          {phase === 'won' ? (
+                            <Check size={20} aria-hidden="true" />
+                          ) : (
+                            <X size={20} aria-hidden="true" />
+                          )}
+                        </div>
+                      )}
+
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider border ${
+                              phase === 'won'
+                                ? 'bg-sage/20 text-sage border-sage'
+                                : 'bg-rust/20 text-rust border-rust'
+                            }`}
+                          >
+                            {phase === 'won'
+                              ? `IDENTIFIED IN ${ATTEMPT_DURATIONS[guesses.length - 1] ?? 0.1}S`
+                              : guesses.length >= ATTEMPT_DURATIONS.length
+                                ? 'OUT OF SNIPPETS'
+                                : 'TRACK REVEALED'}
                           </span>
-                        )}
+                          {phase === 'won' && (
+                            <span className="font-mono text-xs text-ochre font-bold tabular-nums">
+                              +{earnedPoints} pts
+                            </span>
+                          )}
+                        </div>
+                        <h2 className="font-display font-semibold text-xl sm:text-2xl text-cream mt-1 truncate">
+                          {displayTitle}
+                        </h2>
+                        <p className="text-xs sm:text-sm text-sand truncate">
+                          {displayArtist}
+                          {displayAlbum ? ` (${displayAlbum})` : ''}
+                        </p>
                       </div>
-                      <h2 className="font-display font-bold text-lg text-white mt-1 truncate">
-                        {displayTitle}
-                      </h2>
-                      <p className="text-xs text-slate-400 truncate">
-                        {displayArtist}
-                        {displayAlbum ? ` • ${displayAlbum}` : ''}
-                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+                      {resolvedPreview?.appleMusicUrl && (
+                        <a
+                          href={resolvedPreview.appleMusicUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="analog-btn px-4 py-2.5 bg-mahogany hover:bg-umber border border-bronze text-cream font-mono text-xs uppercase inline-flex items-center justify-center gap-1.5"
+                        >
+                          <span>Apple Music</span>
+                          <ExternalLink size={13} aria-hidden="true" />
+                        </a>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleNextSong}
+                        className="analog-btn flex-1 sm:flex-initial px-5 py-2.5 bg-terracotta hover:bg-terracotta-warm border border-terracotta text-cream font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <span>Next Track</span>
+                        <ArrowRight size={15} aria-hidden="true" />
+                      </button>
                     </div>
                   </div>
+                </section>
+              )}
 
-                  <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
-                    {resolvedPreview?.appleMusicUrl && (
-                      <a
-                        href={resolvedPreview.appleMusicUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-4 py-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition"
-                      >
-                        <span>Apple Music</span>
-                        <ExternalLink size={14} aria-hidden="true" />
-                      </a>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={handleNextSong}
-                      className="flex-1 sm:flex-initial px-5 py-3 rounded-xl bg-cyanNeon-500 hover:bg-cyanNeon-400 text-[#031419] font-bold text-xs sm:text-sm shadow-lg active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <span>Next Track</span>
-                      <ArrowRight size={16} aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              </section>
-            )}
-
-            <div className="visually-hidden" aria-live="polite">
-              {liveAnnouncement}
+              <div className="visually-hidden" aria-live="polite">
+                {liveAnnouncement}
+              </div>
             </div>
-              </>
-            )}
-          </div>
+          )}
         </main>
       </div>
+
+      {/* PlayDaily-Style Maintenance Utility Footer */}
+      <StudioFooter
+        onSwitchMode={(next) => switchAppMode(next)}
+        onOpenHelp={() => setHelpOpen(true)}
+        onOpenBackup={() => {
+          setImportTargetId(null);
+          setImportOpen(true);
+        }}
+      />
 
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       <ImportPlaylistDialog

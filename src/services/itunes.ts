@@ -130,7 +130,7 @@ function collapseRepeatedChars(value: string): string {
 
 /**
  * Ensures autocomplete hits from iTunes actually match the song's title, artist,
- * or album metadata—preventing Apple's lyric index from leaking song names when
+ * or album metadata, preventing Apple's lyric index from leaking song names when
  * players type heard lyrics.
  */
 export function matchesMetadataQuery(

@@ -145,5 +145,5 @@ const server = createServer((req, res) => {
 multiplayer.attachToHttpServer(server, { destroyUnknownUpgrades: true });
 
 server.listen(port, host, () => {
-  console.log(`SurSnap production server listening on http://${host}:${port}`);
+  console.log(`Mehfil production server listening on http://${host}:${port}`);
 });

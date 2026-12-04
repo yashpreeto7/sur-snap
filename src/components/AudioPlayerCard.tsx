@@ -74,7 +74,7 @@ export function AudioPlayerCard({
 
   const fraction = activeCapSec > 0 ? Math.min(1, elapsedRel / activeCapSec) : 0;
   const currentFillPct = Math.min(activeStopPct, Math.max(0, fraction * activeStopPct));
-  const clampedLeft = Math.min(93, Math.max(7, activeStopPct));
+  const clampedLeft = Math.min(92, Math.max(8, activeStopPct));
 
   const lastWrongGuess = [...guesses]
     .reverse()
@@ -82,9 +82,42 @@ export function AudioPlayerCard({
 
   return (
     <div className="flex flex-col">
-      {/* 6 SQUARE GUESS / SNIPPET BOXES ROW */}
+      {/* Studio Deck Header & Analog VU Readout */}
+      <div className="w-full max-w-[920px] mx-auto mb-4 pb-3 border-b border-brass-taupe flex flex-wrap items-center justify-between gap-3">
+        <div className="font-mono text-[11px] uppercase tracking-[0.12em]">
+          <span className="text-terracotta font-semibold">
+            STAGE {Math.min(attemptIndex + 1, 6)} / 6
+          </span>
+          <span className="text-bronze mx-2">|</span>
+          <span className="text-ochre">
+            {phase === 'loading'
+              ? 'LOADING REEL...'
+              : isRoundOver
+                ? '30.0S MASTER UNLOCKED'
+                : `${hookMode ? 'HOOK ' : ''}${formatDurationUpper(ATTEMPT_DURATIONS[activeStep])}`}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3 font-mono text-xs tabular-nums">
+          <div className={`px-2.5 py-1 border border-brass-taupe bg-espresso flex items-end gap-1 h-7 ${isPlaying ? 'is-playing' : ''}`} aria-hidden="true">
+            <span className="mini-eq-bar w-1 bg-ochre h-2" style={{ animationDelay: '0s' }} />
+            <span className="mini-eq-bar w-1 bg-ochre h-3.5" style={{ animationDelay: '0.15s' }} />
+            <span className="mini-eq-bar w-1 bg-terracotta h-4" style={{ animationDelay: '0.28s' }} />
+            <span className="mini-eq-bar w-1 bg-ochre h-2.5" style={{ animationDelay: '0.1s' }} />
+            <span className="mini-eq-bar w-1 bg-ochre h-3" style={{ animationDelay: '0.22s' }} />
+          </div>
+
+          <div className="px-3 py-1 bg-espresso border border-brass-taupe">
+            <span className="text-terracotta font-semibold">{elapsedRel.toFixed(1)}s</span>
+            <span className="text-clay mx-1">/</span>
+            <span className="text-sand">{activeCapSec}s</span>
+          </div>
+        </div>
+      </div>
+
+      {/* 6 SQUARE ANALOG ATTEMPT TILES ROW */}
       <div
-        className="grid grid-cols-6 gap-2.5 sm:gap-4 w-full max-w-[880px] mx-auto mb-3"
+        className="grid grid-cols-6 gap-2 sm:gap-3 w-full max-w-[920px] mx-auto mb-3"
         role="group"
         aria-label="Snippet attempts"
       >
@@ -95,32 +128,28 @@ export function AudioPlayerCard({
           const isSelectedForReplay =
             !isRoundOver && idx === selectedStep && idx <= attemptIndex;
 
-          let boxClasses = 'bg-[#131722] border-white/[0.08] text-slate-500';
-          let labelClasses = 'text-slate-500';
+          let boxClasses = 'bg-espresso border-brass-taupe text-clay';
+          let labelClasses = 'text-clay';
           let tileTitle = `${dur}s locked`;
 
           if (guess?.status === 'correct') {
-            boxClasses =
-              'bg-cyanNeon-500/20 border-cyanNeon-400 text-cyanNeon-300 shadow-[0_0_24px_-4px_rgba(6,182,212,0.45)]';
-            labelClasses = 'text-cyanNeon-300 font-bold';
+            boxClasses = 'bg-sage/20 border-sage text-cream';
+            labelClasses = 'text-sage font-bold';
             tileTitle = `Solved: ${guess.guessedTitle}`;
           } else if (guess?.status === 'artist-match') {
-            boxClasses =
-              'bg-amber-500/[0.14] border-amber-400/60 text-amber-300 shadow-[inset_0_0_16px_rgba(245,158,11,0.14)]';
-            labelClasses = 'text-amber-300 font-semibold';
-            tileTitle = `Right artist! Guessed ${guess.guessedTitle} — ${guess.guessedArtist}`;
+            boxClasses = 'bg-ochre/20 border-ochre text-ochre';
+            labelClasses = 'text-ochre font-semibold';
+            tileTitle = `Right artist! Guessed ${guess.guessedTitle} (${guess.guessedArtist})`;
           } else if (guess?.status === 'wrong' || guess?.status === 'skipped') {
-            boxClasses =
-              'bg-rose-500/[0.12] border-rose-500/45 text-rose-400 shadow-[inset_0_0_16px_rgba(244,63,94,0.1)]';
-            labelClasses = 'text-rose-400 font-semibold';
+            boxClasses = 'bg-rust/15 border-rust/60 text-rust';
+            labelClasses = 'text-rust font-semibold';
             tileTitle =
               guess.status === 'skipped'
                 ? `Skipped (${dur}s)`
-                : `Missed: ${guess.guessedTitle} — ${guess.guessedArtist}`;
+                : `Missed: ${guess.guessedTitle} (${guess.guessedArtist})`;
           } else if (isCurrent || isSelectedForReplay) {
-            boxClasses =
-              'bg-cyanNeon-500/[0.1] border-cyanNeon-400/80 shadow-[0_0_24px_-4px_rgba(6,182,212,0.35),inset_0_0_18px_rgba(6,182,212,0.16)]';
-            labelClasses = 'text-white font-bold';
+            boxClasses = 'bg-umber border-terracotta text-cream';
+            labelClasses = 'text-terracotta font-bold';
             tileTitle = `Play ${dur}s snippet`;
           }
 
@@ -132,38 +161,29 @@ export function AudioPlayerCard({
                 title={tileTitle}
                 aria-label={tileTitle}
                 onClick={() => onSelectStep(idx)}
-                className={`w-full h-[64px] sm:h-[74px] rounded-2xl border transition-all duration-200 flex flex-col items-center justify-center relative ${boxClasses} ${
+                className={`analog-btn w-full h-[56px] sm:h-[64px] border flex flex-col items-center justify-center relative ${boxClasses} ${
                   isUnlocked && phase !== 'loading' && phase !== 'error'
-                    ? 'cursor-pointer hover:brightness-125'
+                    ? 'cursor-pointer hover:border-ochre'
                     : 'cursor-default'
                 } ${isCurrent && isPlaying ? 'is-playing' : ''}`}
               >
                 {guess?.status === 'correct' ? (
-                  <Check size={20} strokeWidth={2.6} aria-hidden="true" />
+                  <Check size={18} strokeWidth={2.5} aria-hidden="true" />
                 ) : guess?.status === 'artist-match' ? (
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 bg-ochre/15 border border-ochre/50 text-ochre">
                     Artist
                   </span>
                 ) : guess?.status === 'wrong' || guess?.status === 'skipped' ? (
-                  <X size={18} strokeWidth={2.4} aria-hidden="true" />
+                  <X size={16} strokeWidth={2.4} aria-hidden="true" />
                 ) : isCurrent || isSelectedForReplay ? (
-                  <div className="flex items-end gap-[3px] h-4 text-cyanNeon-300" aria-hidden="true">
-                    <span
-                      className="mini-eq-bar w-[3px] h-2.5 bg-current rounded-full"
-                      style={{ animationDelay: '0s' }}
-                    />
-                    <span
-                      className="mini-eq-bar w-[3px] h-4 bg-current rounded-full"
-                      style={{ animationDelay: '0.2s' }}
-                    />
-                    <span
-                      className="mini-eq-bar w-[3px] h-3 bg-current rounded-full"
-                      style={{ animationDelay: '0.1s' }}
-                    />
+                  <div className="flex items-end gap-[3px] h-4 text-ochre" aria-hidden="true">
+                    <span className="mini-eq-bar w-[3px] h-2.5 bg-current" style={{ animationDelay: '0s' }} />
+                    <span className="mini-eq-bar w-[3px] h-4 bg-current" style={{ animationDelay: '0.2s' }} />
+                    <span className="mini-eq-bar w-[3px] h-3 bg-current" style={{ animationDelay: '0.1s' }} />
                   </div>
                 ) : null}
               </button>
-              <span className={`font-mono text-xs tabular-nums ${labelClasses}`}>
+              <span className={`font-mono text-[11px] tabular-nums ${labelClasses}`}>
                 {dur}s
               </span>
             </div>
@@ -171,162 +191,126 @@ export function AudioPlayerCard({
         })}
       </div>
 
-      {/* Subtle feedback strip for the latest guess */}
+      {/* Subtle Feedback Strip */}
       {!isRoundOver && lastWrongGuess && (
-        <p className="text-center text-xs mb-2 font-medium">
+        <p className="text-center font-mono text-xs mb-2">
           {lastWrongGuess.status === 'artist-match' ? (
-            <span className="text-amber-300">
-              Close! Right artist on{' '}
-              <strong>{lastWrongGuess.guessedTitle}</strong> ({lastWrongGuess.guessedArtist})
+            <span className="text-ochre">
+              Right artist: <strong>{lastWrongGuess.guessedTitle}</strong> ({lastWrongGuess.guessedArtist})
             </span>
           ) : (
-            <span className="text-slate-400">
-              Last guess: <span className="text-rose-300">{lastWrongGuess.guessedTitle}</span>{' '}
-              &mdash; {lastWrongGuess.guessedArtist}
+            <span className="text-sand">
+              Missed: <span className="text-rust">{lastWrongGuess.guessedTitle}</span> ({lastWrongGuess.guessedArtist})
             </span>
           )}
         </p>
       )}
 
-      {/* DYNAMIC FLOATING DURATION TOOLTIP & SEGMENTED TIMELINE BAR */}
-      <div className="w-full max-w-[960px] mx-auto mb-4">
-        <div className="relative h-7 mb-0.5">
+      {/* PROPORTIONAL TIMELINE RULER */}
+      <div className="w-full max-w-[920px] mx-auto mb-5">
+        <div className="relative h-6 mb-0.5">
           <div
             style={{ left: `${clampedLeft}%` }}
             className="absolute bottom-0 -translate-x-1/2 transition-all duration-300 ease-out flex flex-col items-center pointer-events-none"
           >
-            <div className="px-2.5 py-0.5 rounded-md bg-[#141A26] border border-cyanNeon-400/30 shadow-lg whitespace-nowrap">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-cyanNeon-300">
+            <div className="px-2 py-0.5 bg-espresso border border-bronze whitespace-nowrap">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-ochre">
                 {phase === 'loading'
-                  ? 'LOADING PREVIEW...'
+                  ? 'LOADING...'
                   : isRoundOver
-                    ? '30 SECONDS FULL PREVIEW'
+                    ? '30S PREVIEW'
                     : checkpointRelStart > 0
-                      ? `${hookMode ? 'HOOK ' : ''}${checkpointRelStart}S → ${ATTEMPT_DURATIONS[activeStep]}S`
-                      : `${hookMode ? 'HOOK · ' : ''}${formatDurationUpper(ATTEMPT_DURATIONS[activeStep])}`}
+                      ? `${hookMode ? 'HOOK ' : ''}${checkpointRelStart}S -> ${ATTEMPT_DURATIONS[activeStep]}S`
+                      : `${hookMode ? 'HOOK: ' : ''}${formatDurationUpper(ATTEMPT_DURATIONS[activeStep])}`}
               </span>
             </div>
-            <div className="w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[5px] border-t-cyanNeon-400/40" />
           </div>
         </div>
 
-        {/* Tick Markers */}
-        <div className="relative h-2.5 mb-0.5" aria-hidden="true">
-          {SEGMENT_VISUAL_STOPS.map((pct, idx) => (
-            <span
-              key={pct}
-              style={{ left: `${pct}%` }}
-              className={`absolute bottom-0 -translate-x-1/2 text-[8px] leading-none transition-colors ${
-                idx === activeStep ? 'text-cyanNeon-300' : 'text-slate-600'
-              }`}
-            >
-              ▼
-            </span>
-          ))}
-        </div>
-
-        {/* Segmented Horizontal Timeline Track */}
         <div
-          className="relative h-2.5 w-full rounded-full bg-[#161B26] border border-white/[0.08] overflow-hidden flex"
+          className="relative h-2.5 w-full bg-espresso border border-brass-taupe overflow-hidden flex"
           aria-hidden="true"
         >
           <div
             style={{ width: `${activeStopPct}%` }}
-            className="absolute inset-y-0 left-0 bg-cyanNeon-400/[0.15] transition-all duration-300"
+            className="absolute inset-y-0 left-0 bg-umber transition-all duration-300"
           />
           <div
             style={{ width: `${currentFillPct}%` }}
-            className="absolute inset-y-0 left-0 bg-gradient-to-r from-cyanNeon-500 via-cyanNeon-400 to-white shadow-[0_0_12px_rgba(34,211,238,0.9)]"
+            className="absolute inset-y-0 left-0 bg-terracotta"
           />
           {SEGMENT_VISUAL_STOPS.slice(0, 5).map((pct) => (
             <div
               key={pct}
               style={{ left: `${pct}%` }}
-              className="absolute inset-y-0 w-px bg-[#090A0F]/85 z-10"
+              className="absolute inset-y-0 w-px bg-bronze z-10"
             />
           ))}
         </div>
       </div>
 
-      {/* ERROR STATE OR UNIFIED TRANSPORT CONTROLS ROW */}
+      {/* ERROR STATE OR ANALOG TRANSPORT CONTROLS */}
       {phase === 'error' ? (
         <div
           role="alert"
           className="flex flex-col items-center justify-center gap-3 mb-4 text-center"
         >
-          <p className="text-xs sm:text-sm text-rose-300">
+          <p className="text-xs sm:text-sm text-rust">
             {errorMessage ?? 'Could not load this audio preview.'}
           </p>
           <button
             type="button"
             onClick={onRetry}
-            className="px-4 py-2.5 rounded-xl bg-[#151A25] hover:bg-[#1B2230] border border-white/10 hover:border-cyanNeon-400/35 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+            className="analog-btn px-4 py-2.5 bg-umber hover:bg-brass-taupe border border-bronze text-cream text-xs font-mono uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer"
           >
-            <RotateCw size={15} aria-hidden="true" />
+            <RotateCw size={14} aria-hidden="true" />
             <span>Try Another Track</span>
           </button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mb-4">
-          {/* Tactile 3D Beveled Cyan Play Button */}
-          <div className="relative flex items-center justify-center">
-            {isPlaying && (
-              <div className="play-pulse-ring absolute inset-0 rounded-[18px] bg-cyanNeon-400/35 pointer-events-none" />
+        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 mb-5">
+          <button
+            type="button"
+            onClick={onTogglePlay}
+            disabled={phase === 'loading'}
+            aria-label={
+              phase === 'loading'
+                ? 'Loading audio preview'
+                : isPlaying
+                  ? 'Stop playback'
+                  : `Play ${activeCapSec} second clip`
+            }
+            className="analog-btn w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-terracotta hover:bg-terracotta-warm text-cream border border-cream/75 flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+          >
+            {phase === 'loading' ? (
+              <span
+                className="w-5 h-5 rounded-full border-2 border-cream/30 border-t-cream animate-spin"
+                aria-hidden="true"
+              />
+            ) : isPlaying ? (
+              <Pause size={22} fill="currentColor" aria-hidden="true" />
+            ) : (
+              <Play size={22} fill="currentColor" className="ml-0.5" aria-hidden="true" />
             )}
-            <button
-              type="button"
-              onClick={onTogglePlay}
-              disabled={phase === 'loading'}
-              aria-label={
-                phase === 'loading'
-                  ? 'Loading audio preview'
-                  : isPlaying
-                    ? 'Stop playback'
-                    : `Play ${activeCapSec} second clip`
-              }
-              className="tactile-play-btn relative z-10 w-[68px] h-[68px] sm:w-[72px] sm:h-[72px] rounded-[18px] flex items-center justify-center text-[#031419] cursor-pointer disabled:opacity-50 disabled:cursor-wait"
-            >
-              {phase === 'loading' ? (
-                <span
-                  className="w-6 h-6 rounded-full border-[3px] border-[#031419]/25 border-t-[#031419] animate-spin"
-                  aria-hidden="true"
-                />
-              ) : isPlaying ? (
-                <Pause size={26} fill="currentColor" aria-hidden="true" />
-              ) : (
-                <Play
-                  size={26}
-                  fill="currentColor"
-                  className="ml-1"
-                  aria-hidden="true"
-                />
-              )}
-            </button>
-          </div>
+          </button>
 
-          {/* Skip Button */}
           <button
             type="button"
             disabled={isRoundOver || phase === 'loading'}
             onClick={onSkip}
-            className="px-4 sm:px-5 py-3 rounded-2xl bg-[#151A25] hover:bg-[#1B2230] active:scale-95 border border-white/10 hover:border-cyanNeon-400/35 text-white font-semibold text-xs sm:text-sm flex items-center gap-2.5 shadow-lg transition-all group cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="analog-btn h-11 px-4 bg-umber hover:bg-brass-taupe border border-bronze hover:border-ochre text-cream font-mono text-xs font-semibold uppercase tracking-[0.07em] inline-flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <span>Skip</span>
-            <span className="px-1.5 py-0.5 rounded bg-cyanNeon-500/15 border border-cyanNeon-400/25 font-mono text-[11px] text-cyanNeon-300 font-semibold">
+            <span className="px-1.5 py-0.5 bg-espresso border border-brass-taupe text-ochre">
               {isRoundOver
                 ? 'Done'
                 : attemptIndex < ATTEMPT_DURATIONS.length - 1
                   ? `+${ATTEMPT_DURATIONS[attemptIndex + 1]}s`
                   : 'Last'}
             </span>
-            <SkipForward
-              size={15}
-              className="text-slate-300 group-hover:translate-x-0.5 transition-transform"
-              aria-hidden="true"
-            />
+            <SkipForward size={14} aria-hidden="true" />
           </button>
 
-          {/* Start From Toggle (0s vs Checkpoint) */}
           <button
             type="button"
             aria-pressed={playFromCheckpoint}
@@ -337,13 +321,13 @@ export function AudioPlayerCard({
                 ? 'Currently playing only from previous checkpoint. Click to start from clip beginning.'
                 : 'Currently playing from clip beginning. Click to jump straight to new checkpoint audio.'
             }
-            className={`px-3.5 sm:px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+            className={`analog-btn h-11 px-3.5 border font-mono text-xs uppercase tracking-[0.06em] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
               playFromCheckpoint
-                ? 'bg-cyanNeon-500/15 border-cyanNeon-400/50 text-cyanNeon-200 hover:bg-cyanNeon-500/25'
-                : 'bg-[#151A25] hover:bg-[#1B2230] border-white/10 text-slate-300 hover:text-white'
+                ? 'bg-umber border-ochre text-ochre font-semibold'
+                : 'bg-espresso hover:bg-umber border-brass-taupe text-sand hover:text-cream'
             }`}
           >
-            <FastForward size={14} aria-hidden="true" />
+            <FastForward size={13} aria-hidden="true" />
             <span>
               {playFromCheckpoint
                 ? checkpointRelStart > 0
@@ -355,7 +339,6 @@ export function AudioPlayerCard({
             </span>
           </button>
 
-          {/* Hook / Chorus Toggle (Intro vs Mid-Track ~14s Hook) */}
           <button
             type="button"
             aria-pressed={hookMode}
@@ -364,27 +347,26 @@ export function AudioPlayerCard({
             title={
               hookMode
                 ? 'Hook Mode: playing snippets from the chorus/middle (~14s). Click for Song Intro.'
-                : 'Intro Mode: playing from 0s. Click to jump straight to the mid-track Hook/Chorus!'
+                : 'Intro Mode: playing from 0s. Click to jump straight to the mid-track Hook/Chorus.'
             }
-            className={`px-3.5 sm:px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+            className={`analog-btn h-11 px-3.5 border font-mono text-xs uppercase tracking-[0.06em] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
               hookMode
-                ? 'bg-amber-400/15 border-amber-400/50 text-amber-200 hover:bg-amber-400/25'
-                : 'bg-[#151A25] hover:bg-[#1B2230] border-white/10 text-slate-300 hover:text-white'
+                ? 'bg-umber border-terracotta text-terracotta-warm font-semibold'
+                : 'bg-espresso hover:bg-umber border-brass-taupe text-sand hover:text-cream'
             }`}
           >
-            <Flame size={14} aria-hidden="true" />
+            <Flame size={13} aria-hidden="true" />
             <span>{hookMode ? 'Hook ~14s' : 'Intro'}</span>
           </button>
 
-          {/* Give Up Button */}
           <button
             type="button"
             disabled={isRoundOver || phase === 'loading'}
             onClick={onGiveUp}
             title="Reveal current track"
-            className="px-4 sm:px-5 py-3 rounded-2xl bg-[#151A25] hover:bg-rose-500/12 active:scale-95 border border-white/10 hover:border-rose-500/35 text-slate-300 hover:text-rose-300 font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="analog-btn h-11 px-4 bg-espresso hover:bg-umber border border-brass-taupe hover:border-rust text-sand hover:text-rust font-mono text-xs uppercase tracking-[0.07em] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            <Flag size={15} className="text-slate-400" aria-hidden="true" />
+            <Flag size={13} aria-hidden="true" />
             <span>Give Up</span>
           </button>
         </div>

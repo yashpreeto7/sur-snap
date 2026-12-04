@@ -787,8 +787,8 @@ export class RoomManager {
         status,
         message:
           status === 'artist-match'
-            ? `Right artist, wrong song (-${penalty} pts) — unlocked on next snippet.`
-            : `Wrong buzz (-${penalty} pts) — unlocked on next snippet.`,
+            ? `Right artist, wrong song (-${penalty} pts). Unlocked on next snippet.`
+            : `Wrong buzz (-${penalty} pts). Unlocked on next snippet.`,
         pointsAwarded: -penalty,
         lockedOut: true,
       });
@@ -808,7 +808,7 @@ export class RoomManager {
         message:
           status === 'artist-match'
             ? 'Right artist, wrong song! Try again on the next snippet.'
-            : 'Miss — listen closely on the next snippet.',
+            : 'Miss. Listen closely on the next snippet.',
         pointsAwarded: 0,
       });
       this.maybeAdvanceSyncStep(room);
@@ -829,7 +829,7 @@ export class RoomManager {
           ? 'Right artist, wrong song!'
           : player.attemptIndex >= TOTAL_STEPS
             ? 'Out of attempts for this round.'
-            : 'Miss — unlocked the next snippet.',
+            : 'Miss. Unlocked the next snippet.',
       pointsAwarded: 0,
     });
     this.checkRaceCompletion(room);
@@ -888,7 +888,7 @@ export class RoomManager {
         type: 'guess_feedback',
         roundIndex,
         status: 'wrong',
-        message: `Wrong artist (${picked.label}) — waiting for reveal.`,
+        message: `Wrong artist (${picked.label}). Waiting for reveal.`,
         pointsAwarded: 0,
         lockedOut: true,
       });
@@ -1025,7 +1025,7 @@ export class RoomManager {
         type: 'guess_feedback',
         roundIndex,
         status: 'wrong',
-        message: `Time ran out on your buzz (-${penalty} pts) — unlocked on next snippet.`,
+        message: `Time ran out on your buzz (-${penalty} pts). Unlocked on next snippet.`,
         pointsAwarded: -penalty,
         lockedOut: true,
       });

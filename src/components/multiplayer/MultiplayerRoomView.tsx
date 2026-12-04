@@ -161,7 +161,7 @@ function CopyInviteButton({ roomCode }: { roomCode: string }) {
         type="button"
         onClick={() => void handleCopy()}
         aria-label={`Copy invite link for room ${roomCode}`}
-        className="min-h-[38px] px-3 py-1.5 rounded-xl bg-cyanNeon-500/15 hover:bg-cyanNeon-500/25 border border-cyanNeon-400/40 text-xs font-semibold text-cyanNeon-200 inline-flex items-center gap-1.5 transition cursor-pointer"
+        className="min-h-[38px] px-3 py-1.5 rounded-sm bg-espresso hover:bg-umber border border-bronze hover:border-terracotta text-xs font-semibold text-ochre hover:text-cream inline-flex items-center gap-1.5 transition cursor-pointer"
       >
         {statusState === 'copied' ? (
           <Check size={14} aria-hidden="true" />
@@ -175,8 +175,8 @@ function CopyInviteButton({ roomCode }: { roomCode: string }) {
         className={`text-[11px] font-medium transition-opacity duration-150 ${
           statusMessage
             ? statusState === 'failed'
-              ? 'text-rose-300 opacity-100'
-              : 'text-emerald-300 opacity-100'
+              ? 'text-rust opacity-100'
+              : 'text-sage opacity-100'
             : 'opacity-0 pointer-events-none'
         }`}
       >
@@ -190,44 +190,44 @@ function renderPlayerStatusBadge(player: PublicRoomPlayer) {
   switch (player.roundStatus) {
     case 'solved':
       return (
-        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/40 text-emerald-300">
+        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded-sm bg-sage/15 border border-sage/50 text-sage">
           <Check size={11} aria-hidden="true" />
           Solved
         </span>
       );
     case 'artist-match':
       return (
-        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/40 text-amber-300">
+        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-sm bg-ochre/15 border border-ochre/50 text-ochre">
           Artist ~
         </span>
       );
     case 'locked-out':
       return (
-        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-400/40 text-rose-300">
+        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-sm bg-rust/15 border border-rust/50 text-rust">
           Step Lock
         </span>
       );
     case 'wrong':
       return (
-        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-rose-500/10 border border-rose-400/30 text-rose-300">
+        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-sm bg-rust/10 border border-rust/40 text-rust">
           Missed
         </span>
       );
     case 'skipped':
       return (
-        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/15 text-slate-300">
+        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-sm bg-espresso border border-bronze text-sand">
           Skipped
         </span>
       );
     case 'ready':
       return (
-        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-cyanNeon-500/15 border border-cyanNeon-400/35 text-cyanNeon-300">
+        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-sm bg-terracotta/15 border border-terracotta/50 text-terracotta-warm">
           Locked / Ready
         </span>
       );
     default:
       return (
-        <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-slate-400">
+        <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-sm bg-espresso border border-brass-taupe text-clay">
           Listening
         </span>
       );
@@ -523,11 +523,11 @@ export function MultiplayerRoomView({
   return (
     <div className="w-full max-w-[1220px] mx-auto flex flex-col gap-4 py-1">
       {/* Top Room Header Bar */}
-      <div className="rounded-2xl bg-[#0E121C]/90 border border-white/[0.08] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-sm bg-mahogany border border-brass-taupe px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-cyanNeon-500/15 border border-cyanNeon-400/40">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-espresso border border-bronze">
             <span
-              className="font-mono text-sm font-bold tracking-[0.2em] text-cyanNeon-200 select-all"
+              className="font-mono text-sm font-bold tracking-[0.2em] text-ochre select-all"
               aria-label={showRoomCode ? `Room code ${room.code}` : 'Room code hidden'}
             >
               {showRoomCode ? room.code : '••••'}
@@ -538,7 +538,7 @@ export function MultiplayerRoomView({
               aria-label={showRoomCode ? 'Hide room code' : 'Show room code'}
               title={showRoomCode ? 'Hide code (stream safe)' : 'Show code'}
               onClick={() => setShowRoomCode((prev) => !prev)}
-              className="p-1 rounded-lg hover:bg-cyanNeon-400/20 text-cyanNeon-200/80 hover:text-white transition cursor-pointer"
+              className="p-1 rounded-sm hover:bg-umber text-sand hover:text-cream transition cursor-pointer"
             >
               {showRoomCode ? (
                 <EyeOff size={14} aria-hidden="true" />
@@ -549,10 +549,10 @@ export function MultiplayerRoomView({
           </div>
           <CopyInviteButton roomCode={room.code} />
           <span
-            className={`inline-flex items-center gap-1 text-[11px] font-mono font-semibold px-2.5 py-1 rounded-lg border ${
+            className={`inline-flex items-center gap-1 text-[11px] font-mono font-semibold px-2.5 py-1 rounded-sm border ${
               room.isPublic
-                ? 'bg-emerald-500/10 border-emerald-400/35 text-emerald-300'
-                : 'bg-white/[0.05] border-white/10 text-slate-300'
+                ? 'bg-sage/15 border-sage/45 text-sage'
+                : 'bg-espresso border-brass-taupe text-sand'
             }`}
           >
             {room.isPublic ? (
@@ -562,25 +562,25 @@ export function MultiplayerRoomView({
             )}
             <span>{room.isPublic ? 'Public' : 'Private'}</span>
           </span>
-          <span className="text-xs font-semibold text-white bg-white/[0.06] border border-white/10 px-2.5 py-1 rounded-lg">
+          <span className="text-xs font-semibold text-cream bg-espresso border border-brass-taupe px-2.5 py-1 rounded-sm">
             {MODE_LABELS[room.mode]}
           </span>
           {room.teamMode && (
-            <span className="text-[11px] font-mono font-semibold text-cyanNeon-200 bg-cyanNeon-500/15 border border-cyanNeon-400/35 px-2 py-0.5 rounded-lg">
+            <span className="text-[11px] font-mono font-semibold text-ochre bg-espresso border border-ochre/35 px-2 py-0.5 rounded-sm">
               2 Teams
             </span>
           )}
           {room.snippetOrigin === 'hook' && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-amber-200 bg-amber-500/15 border border-amber-400/35 px-2 py-0.5 rounded-lg">
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-terracotta-warm bg-umber border border-terracotta/45 px-2 py-0.5 rounded-sm">
               <Flame size={11} aria-hidden="true" />
               <span>Hook ~14s</span>
             </span>
           )}
-          <span className="text-xs text-slate-300 truncate max-w-[200px]">
+          <span className="text-xs text-sand truncate max-w-[200px]">
             {room.packName}
           </span>
           {room.phase !== 'lobby' && (
-            <span className="text-xs font-mono font-semibold text-cyanNeon-300">
+            <span className="text-xs font-mono font-semibold text-ochre">
               Round {Math.min(room.currentRound + 1, room.totalRounds)} / {room.totalRounds}
             </span>
           )}
@@ -589,10 +589,10 @@ export function MultiplayerRoomView({
         <div className="flex items-center gap-2.5">
           {remainingSeconds !== null && room.phase !== 'lobby' && room.phase !== 'finished' && (
             <div
-              className={`px-3 py-1 rounded-xl font-mono text-xs font-bold border ${
+              className={`px-3 py-1 rounded-sm font-mono text-xs font-bold border ${
                 remainingSeconds <= 5
-                  ? 'bg-rose-500/15 border-rose-400/40 text-rose-300'
-                  : 'bg-[#131722] border-white/10 text-cyanNeon-200'
+                  ? 'bg-rust/15 border-rust/50 text-rust'
+                  : 'bg-espresso border-bronze text-cream'
               }`}
               aria-label={`${remainingSeconds} seconds remaining`}
             >
@@ -603,7 +603,7 @@ export function MultiplayerRoomView({
           <button
             type="button"
             onClick={onLeaveRoom}
-            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-rose-500/15 border border-white/10 hover:border-rose-400/40 text-xs font-semibold text-slate-300 hover:text-rose-200 inline-flex items-center gap-1.5 transition cursor-pointer"
+            className="min-h-[38px] px-3 py-1.5 rounded-sm bg-espresso hover:bg-rust/15 border border-bronze hover:border-rust/50 text-xs font-semibold text-sand hover:text-cream inline-flex items-center gap-1.5 transition cursor-pointer"
           >
             <LogOut size={14} aria-hidden="true" />
             <span>Leave</span>
@@ -614,7 +614,7 @@ export function MultiplayerRoomView({
       {errorMessage && (
         <div
           role="alert"
-          className="rounded-xl bg-rose-500/12 border border-rose-500/40 px-4 py-2.5 text-xs text-rose-200"
+          className="rounded-sm bg-rust/15 border border-rust/50 px-4 py-2.5 text-xs text-cream"
         >
           {errorMessage}
         </div>
@@ -623,7 +623,7 @@ export function MultiplayerRoomView({
       {room.notice && (
         <div
           role="status"
-          className="rounded-xl bg-cyanNeon-500/10 border border-cyanNeon-400/30 px-4 py-2.5 text-xs text-cyanNeon-200"
+          className="rounded-sm bg-umber border border-ochre/40 px-4 py-2.5 text-xs text-ochre"
         >
           {room.notice}
         </div>
@@ -632,23 +632,23 @@ export function MultiplayerRoomView({
       {/* Main Split: Stage + Live Scoreboard */}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-4 items-start">
         {/* LEFT GAME STAGE */}
-        <section className="rounded-2xl bg-[#0E121C]/90 border border-white/[0.08] p-5 sm:p-6 flex flex-col gap-5">
+        <section className="rounded-sm bg-mahogany border border-brass-taupe p-5 sm:p-6 flex flex-col gap-5">
           {room.phase === 'lobby' && (
             <div className="flex flex-col gap-5">
               <div>
-                <h1 className="font-display text-xl sm:text-2xl font-bold text-white">
+                <h1 className="font-display text-xl sm:text-2xl font-normal text-cream">
                   Waiting Room
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-400 mt-1">
+                <p className="text-xs sm:text-sm text-sand mt-1">
                   Share the invite link with friends. Once everyone joins, the host starts the match.
                 </p>
               </div>
 
               {isHost ? (
-                <div className="flex flex-col gap-3 rounded-xl bg-[#090B11] border border-white/[0.08] p-4">
+                <div className="flex flex-col gap-3 rounded-sm bg-espresso border border-brass-taupe p-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div className="flex flex-col gap-1.5">
-                      <label htmlFor="lobby-mode" className="text-[11px] font-semibold text-slate-300">
+                      <label htmlFor="lobby-mode" className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
                         Mode
                       </label>
                       <select
@@ -667,7 +667,7 @@ export function MultiplayerRoomView({
                             snippetOrigin: room.snippetOrigin,
                           })
                         }
-                        className="px-3 py-2 rounded-lg bg-[#131722] border border-white/10 text-xs text-white"
+                        className="px-3 py-2 rounded-sm bg-mahogany border border-bronze focus:border-terracotta focus:outline-none text-xs text-cream"
                       >
                         <option value="classic-sync">Classic Sync</option>
                         <option value="speed-race">Speed Race</option>
@@ -678,7 +678,7 @@ export function MultiplayerRoomView({
                     </div>
 
                     <div className="flex flex-col gap-1.5">
-                      <label htmlFor="lobby-rounds" className="text-[11px] font-semibold text-slate-300">
+                      <label htmlFor="lobby-rounds" className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
                         Rounds
                       </label>
                       <select
@@ -695,7 +695,7 @@ export function MultiplayerRoomView({
                             buzzTimeSec: room.buzzTimeSec,
                           })
                         }
-                        className="px-3 py-2 rounded-lg bg-[#131722] border border-white/10 text-xs text-white"
+                        className="px-3 py-2 rounded-sm bg-mahogany border border-bronze focus:border-terracotta focus:outline-none text-xs text-cream"
                       >
                         <option value={5}>5 Rounds</option>
                         <option value={10}>10 Rounds</option>
@@ -704,7 +704,7 @@ export function MultiplayerRoomView({
                     </div>
 
                     <div className="flex flex-col gap-1.5">
-                      <label htmlFor="lobby-step-timer" className="text-[11px] font-semibold text-slate-300">
+                      <label htmlFor="lobby-step-timer" className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
                         {room.mode === 'speed-race' ? 'Round Timer' : 'Skip Timer'}
                       </label>
                       <select
@@ -721,7 +721,7 @@ export function MultiplayerRoomView({
                             buzzTimeSec: room.buzzTimeSec,
                           })
                         }
-                        className="px-3 py-2 rounded-lg bg-[#131722] border border-white/10 text-xs text-white"
+                        className="px-3 py-2 rounded-sm bg-mahogany border border-bronze focus:border-terracotta focus:outline-none text-xs text-cream"
                       >
                         {STEP_TIMER_PRESETS.map((sec) => (
                           <option key={sec} value={sec}>
@@ -733,7 +733,7 @@ export function MultiplayerRoomView({
 
                     {room.mode === 'buzz-in' && (
                       <div className="flex flex-col gap-1.5">
-                        <label htmlFor="lobby-buzz-time" className="text-[11px] font-semibold text-slate-300">
+                        <label htmlFor="lobby-buzz-time" className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
                           Buzz Time
                         </label>
                         <select
@@ -750,7 +750,7 @@ export function MultiplayerRoomView({
                               buzzTimeSec: Number(e.target.value),
                             })
                           }
-                          className="px-3 py-2 rounded-lg bg-[#131722] border border-white/10 text-xs text-white"
+                          className="px-3 py-2 rounded-sm bg-mahogany border border-bronze focus:border-terracotta focus:outline-none text-xs text-cream"
                         >
                           {BUZZ_TIME_PRESETS.map((sec) => (
                             <option key={sec} value={sec}>
@@ -770,14 +770,14 @@ export function MultiplayerRoomView({
                     onChange={handleLobbyPackChange}
                   />
 
-                  <fieldset className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#131722]/70 border border-white/[0.07] px-3 py-2.5">
-                    <legend className="text-[11px] font-semibold text-slate-300 px-1">
+                  <fieldset className="flex flex-wrap items-center justify-between gap-3 rounded-sm bg-mahogany border border-brass-taupe px-3 py-2.5">
+                    <legend className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay px-1">
                       Room Visibility
                     </legend>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-sand">
                       {room.isPublic
                         ? 'Listed in Open Public Rooms so any player can join.'
-                        : 'Hidden from public browser — friends join by link or code.'}
+                        : 'Hidden from public browser; friends join by link or code.'}
                     </p>
                     <div className="flex items-center gap-2">
                       {[
@@ -790,10 +790,10 @@ export function MultiplayerRoomView({
                           <label
                             key={visId}
                             htmlFor={visId}
-                            className={`px-3 py-1.5 min-h-[36px] rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition focus-within:outline-2 focus-within:outline-cyanNeon-400 focus-within:outline-offset-2 ${
+                            className={`px-3 py-1.5 min-h-[36px] rounded-sm border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
                               checked
-                                ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-cyanNeon-200'
-                                : 'bg-[#090B11] border-white/10 text-slate-400 hover:text-white'
+                                ? 'bg-umber border-terracotta text-cream'
+                                : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
                             }`}
                           >
                             <input
@@ -828,8 +828,8 @@ export function MultiplayerRoomView({
                   </fieldset>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <fieldset className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#131722]/70 border border-white/[0.07] px-3 py-2.5">
-                      <legend className="text-[11px] font-semibold text-slate-300 px-1">
+                    <fieldset className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-mahogany border border-brass-taupe px-3 py-2.5">
+                      <legend className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay px-1">
                         Teams
                       </legend>
                       <div className="flex items-center gap-2">
@@ -843,10 +843,10 @@ export function MultiplayerRoomView({
                             <label
                               key={tid}
                               htmlFor={tid}
-                              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
+                              className={`px-3 py-1.5 rounded-sm border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
                                 checked
-                                  ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-cyanNeon-200'
-                                  : 'bg-[#090B11] border-white/10 text-slate-400 hover:text-white'
+                                  ? 'bg-umber border-terracotta text-cream'
+                                  : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
                               }`}
                             >
                               <input
@@ -875,8 +875,8 @@ export function MultiplayerRoomView({
                       </div>
                     </fieldset>
 
-                    <fieldset className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#131722]/70 border border-white/[0.07] px-3 py-2.5">
-                      <legend className="text-[11px] font-semibold text-slate-300 px-1">
+                    <fieldset className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-mahogany border border-brass-taupe px-3 py-2.5">
+                      <legend className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay px-1">
                         Audio Start
                       </legend>
                       <div className="flex items-center gap-2">
@@ -892,10 +892,10 @@ export function MultiplayerRoomView({
                             <label
                               key={oid}
                               htmlFor={oid}
-                              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
+                              className={`px-3 py-1.5 rounded-sm border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
                                 checked
-                                  ? 'bg-amber-400/20 border-amber-400 text-amber-200'
-                                  : 'bg-[#090B11] border-white/10 text-slate-400 hover:text-white'
+                                  ? 'bg-umber border-ochre text-ochre'
+                                  : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
                               }`}
                             >
                               <input
@@ -926,40 +926,40 @@ export function MultiplayerRoomView({
                   </div>
                 </div>
               ) : (
-                <div className="rounded-xl bg-[#090B11] border border-white/[0.08] p-4 flex flex-wrap gap-4 text-xs text-slate-300">
+                <div className="rounded-sm bg-espresso border border-brass-taupe p-4 flex flex-wrap gap-4 text-xs text-sand">
                   <div>
-                    <span className="text-slate-500">Mode:</span>{' '}
-                    <strong className="text-white">{MODE_LABELS[room.mode]}</strong>
+                    <span className="text-clay">Mode:</span>{' '}
+                    <strong className="text-cream">{MODE_LABELS[room.mode]}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-500">Pack:</span>{' '}
-                    <strong className="text-white">{room.packName}</strong>
+                    <span className="text-clay">Pack:</span>{' '}
+                    <strong className="text-cream">{room.packName}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-500">Rounds:</span>{' '}
-                    <strong className="text-white">{room.roundCount}</strong>
+                    <span className="text-clay">Rounds:</span>{' '}
+                    <strong className="text-cream font-mono">{room.roundCount}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-500">Timer:</span>{' '}
-                    <strong className="text-white">
+                    <span className="text-clay">Timer:</span>{' '}
+                    <strong className="text-cream font-mono">
                       {room.stepTimerSec === 0 ? 'Vote Only (∞)' : `${room.stepTimerSec}s`}
                     </strong>
                   </div>
                   {room.mode === 'buzz-in' && (
                     <div>
-                      <span className="text-slate-500">Buzz Time:</span>{' '}
-                      <strong className="text-white">{room.buzzTimeSec}s</strong>
+                      <span className="text-clay">Buzz Time:</span>{' '}
+                      <strong className="text-cream font-mono">{room.buzzTimeSec}s</strong>
                     </div>
                   )}
                   <div>
-                    <span className="text-slate-500">Format:</span>{' '}
-                    <strong className="text-white">
-                      {room.teamMode ? '2 Teams (Cyan vs Amber)' : 'Free-for-All'}
+                    <span className="text-clay">Format:</span>{' '}
+                    <strong className="text-cream">
+                      {room.teamMode ? '2 Teams (Terracotta vs Ochre)' : 'Free-for-All'}
                     </strong>
                   </div>
                   <div>
-                    <span className="text-slate-500">Clip Start:</span>{' '}
-                    <strong className="text-white">
+                    <span className="text-clay">Clip Start:</span>{' '}
+                    <strong className="text-cream">
                       {room.snippetOrigin === 'hook' ? 'Hook (~14s)' : 'Intro (0s)'}
                     </strong>
                   </div>
@@ -968,7 +968,7 @@ export function MultiplayerRoomView({
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-sand">
                     {room.players.length} player{room.players.length === 1 ? '' : 's'} connected.
                   </p>
                   {room.teamMode && (
@@ -976,24 +976,24 @@ export function MultiplayerRoomView({
                       <button
                         type="button"
                         onClick={() => onSwitchTeam('cyan')}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition ${
+                        className={`px-2.5 py-1 rounded-sm text-[11px] font-semibold border cursor-pointer transition ${
                           myPlayer?.team !== 'amber'
-                            ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-cyanNeon-200'
-                            : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white'
+                            ? 'bg-umber border-terracotta text-terracotta-warm'
+                            : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
                         }`}
                       >
-                        Team Cyan
+                        Team Terracotta
                       </button>
                       <button
                         type="button"
                         onClick={() => onSwitchTeam('amber')}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition ${
+                        className={`px-2.5 py-1 rounded-sm text-[11px] font-semibold border cursor-pointer transition ${
                           myPlayer?.team === 'amber'
-                            ? 'bg-amber-400/20 border-amber-400 text-amber-200'
-                            : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white'
+                            ? 'bg-umber border-ochre text-ochre'
+                            : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
                         }`}
                       >
-                        Team Amber
+                        Team Ochre
                       </button>
                     </div>
                   )}
@@ -1002,13 +1002,13 @@ export function MultiplayerRoomView({
                   <button
                     type="button"
                     onClick={onStartMatch}
-                    className="py-3 px-6 rounded-xl tactile-play-btn text-sm font-bold text-[#061018] inline-flex items-center gap-2 cursor-pointer"
+                    className="py-3 px-6 rounded-sm bg-terracotta hover:bg-terracotta-warm text-sm font-bold text-espresso inline-flex items-center gap-2 cursor-pointer transition analog-btn"
                   >
                     <Play size={16} fill="currentColor" aria-hidden="true" />
                     <span>Start Match</span>
                   </button>
                 ) : (
-                  <span className="text-xs font-mono text-cyanNeon-300">
+                  <span className="text-xs font-mono text-ochre">
                     Waiting for host to start...
                   </span>
                 )}
@@ -1043,16 +1043,16 @@ export function MultiplayerRoomView({
                           );
                           playDuration(win.endSec, win.startSec);
                         }}
-                        className={`h-14 rounded-xl border font-mono text-xs font-bold transition flex flex-col items-center justify-center ${
+                        className={`h-14 rounded-sm border font-mono text-xs font-bold transition flex flex-col items-center justify-center ${
                           isActive
-                            ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-white shadow-[0_0_20px_-4px_rgba(6,182,212,0.4)]'
+                            ? 'bg-umber border-terracotta text-cream shadow-[inset_0_0_0_1px_#D96B43]'
                             : isUnlocked
-                              ? 'bg-[#131722] border-white/15 text-slate-200 hover:border-cyanNeon-400/50 cursor-pointer'
-                              : 'bg-[#0A0C12] border-white/[0.06] text-slate-600 cursor-default'
+                              ? 'bg-espresso border-bronze text-sand hover:border-terracotta-warm hover:text-cream cursor-pointer'
+                              : 'bg-espresso/50 border-brass-taupe/60 text-clay/60 cursor-default'
                         }`}
                       >
                         <span>{item.dur}s</span>
-                        <span className="text-[9px] font-normal text-slate-400">{item.pts} pts</span>
+                        <span className="text-[9px] font-normal text-clay">{item.pts} pts</span>
                       </button>
                     );
                   })}
@@ -1091,16 +1091,16 @@ export function MultiplayerRoomView({
                           );
                           playDuration(win.endSec, win.startSec);
                         }}
-                        className={`h-14 rounded-xl border font-mono text-xs font-bold transition flex flex-col items-center justify-center ${
+                        className={`h-14 rounded-sm border font-mono text-xs font-bold transition flex flex-col items-center justify-center ${
                           isActive
-                            ? 'bg-cyanNeon-500/20 border-cyanNeon-400 text-white shadow-[0_0_20px_-4px_rgba(6,182,212,0.4)]'
+                            ? 'bg-umber border-terracotta text-cream shadow-[inset_0_0_0_1px_#D96B43]'
                             : isUnlocked
-                              ? 'bg-[#131722] border-white/15 text-slate-200 hover:border-cyanNeon-400/50 cursor-pointer'
-                              : 'bg-[#0A0C12] border-white/[0.06] text-slate-600 cursor-default'
+                              ? 'bg-espresso border-bronze text-sand hover:border-terracotta-warm hover:text-cream cursor-pointer'
+                              : 'bg-espresso/50 border-brass-taupe/60 text-clay/60 cursor-default'
                         }`}
                       >
                         <span>{dur}s</span>
-                        <span className="text-[9px] font-normal text-slate-400">
+                        <span className="text-[9px] font-normal text-clay">
                           {MULTIPLAYER_STEP_POINTS[idx]}
                         </span>
                       </button>
@@ -1110,9 +1110,9 @@ export function MultiplayerRoomView({
               ) : null}
 
               {/* Audio Loader / Player Controls */}
-              <div className="rounded-xl bg-[#090B11] border border-white/[0.08] p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="rounded-sm bg-espresso border border-brass-taupe p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
                 {audioLoadError ? (
-                  <div className="flex items-center justify-between gap-3 w-full text-xs text-rose-300">
+                  <div className="flex items-center justify-between gap-3 w-full text-xs text-rust">
                     <span>{audioLoadError}</span>
                     {room.audioUrl && (
                       <button
@@ -1121,7 +1121,7 @@ export function MultiplayerRoomView({
                           setAudioError(null);
                           void fetchAndSyncAudio(room.audioUrl!, room.currentRound);
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        className="px-3 py-1.5 rounded-sm bg-mahogany hover:bg-umber border border-bronze text-cream font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <RotateCcw size={13} aria-hidden="true" />
                         <span>Retry</span>
@@ -1129,9 +1129,9 @@ export function MultiplayerRoomView({
                     )}
                   </div>
                 ) : room.phase === 'loading-round' ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 w-full text-xs text-slate-300">
+                  <div className="flex flex-wrap items-center justify-between gap-3 w-full text-xs text-sand">
                     <div className="flex items-center gap-3">
-                      <span className="w-4 h-4 rounded-full border-2 border-white/15 border-t-cyanNeon-400 animate-spin" />
+                      <span className="w-4 h-4 rounded-full border-2 border-brass-taupe border-t-terracotta animate-spin" />
                       <span>
                         {audioBuffer
                           ? 'Synced! Waiting for room countdown...'
@@ -1142,7 +1142,7 @@ export function MultiplayerRoomView({
                       <button
                         type="button"
                         onClick={() => onHostForceSkip(room.currentRound)}
-                        className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                        className="px-3 py-1.5 rounded-sm bg-umber hover:bg-mahogany border border-ochre/45 text-ochre font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <FastForward size={13} aria-hidden="true" />
                         <span>Force Start Round</span>
@@ -1159,7 +1159,7 @@ export function MultiplayerRoomView({
                         aria-label={
                           effectiveIsPlaying ? 'Pause snippet' : `Play ${activeDurationSec}s snippet`
                         }
-                        className="w-12 h-12 rounded-full tactile-play-btn flex items-center justify-center text-[#061018] cursor-pointer disabled:opacity-50"
+                        className="w-12 h-12 rounded-full bg-terracotta hover:bg-terracotta-warm border border-terracotta-warm flex items-center justify-center text-espresso cursor-pointer transition analog-btn disabled:opacity-50"
                       >
                         {effectiveIsPlaying ? (
                           <Pause size={20} fill="currentColor" aria-hidden="true" />
@@ -1168,7 +1168,7 @@ export function MultiplayerRoomView({
                         )}
                       </button>
                       <div>
-                        <div className="text-xs font-bold text-white">
+                        <div className="text-xs font-bold text-cream font-mono">
                           {(() => {
                             const win = getSnippetPlaybackWindow(
                               activeAttemptIdx,
@@ -1188,11 +1188,11 @@ export function MultiplayerRoomView({
                               }`;
                             }
                             return relStart > 0
-                              ? `${prefix}+${relStart}s → ${activeDurationSec}s Ready`
+                              ? `${prefix}+${relStart}s -> ${activeDurationSec}s Ready`
                               : `${prefix}${activeDurationSec}s Snippet Ready`;
                           })()}
                         </div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-[11px] text-clay">
                           {room.mode === 'song-timeline'
                             ? 'Place the mystery song on your chronological timeline'
                             : room.mode === 'artist-blitz'
@@ -1227,10 +1227,10 @@ export function MultiplayerRoomView({
                               ? 'Playing from last checkpoint. Click to start from clip beginning.'
                               : 'Playing from clip beginning. Click to jump straight to new checkpoint audio.'
                           }
-                          className={`px-3 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                          className={`px-3 py-2.5 rounded-sm border text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
                             playFromCheckpoint
-                              ? 'bg-cyanNeon-500/15 border-cyanNeon-400/50 text-cyanNeon-200 hover:bg-cyanNeon-500/25'
-                              : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-slate-300'
+                              ? 'bg-umber border-terracotta text-cream'
+                              : 'bg-mahogany hover:bg-umber border-bronze text-sand hover:text-cream'
                           }`}
                         >
                           <FastForward size={13} aria-hidden="true" />
@@ -1268,7 +1268,7 @@ export function MultiplayerRoomView({
                             myPlayer?.roundStatus === 'solved'
                           }
                           onClick={() => onBuzzIn(room.currentRound)}
-                          className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#140E02] text-sm font-extrabold inline-flex items-center gap-2 shadow-[0_0_24px_-4px_rgba(251,191,36,0.55)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="px-5 py-2.5 rounded-sm bg-ochre hover:bg-ochre/90 text-espresso text-sm font-extrabold inline-flex items-center gap-2 transition analog-btn cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <BellRing size={16} aria-hidden="true" />
                           <span>BUZZ IN</span>
@@ -1312,7 +1312,7 @@ export function MultiplayerRoomView({
                                 (room.mode === 'speed-race' && (myPlayer?.attemptIndex ?? 0) >= 6)
                               }
                               onClick={() => onSkipStep(room.currentRound)}
-                              className="px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+                              className="px-4 py-2.5 rounded-sm bg-mahogany hover:bg-umber border border-bronze text-xs font-semibold text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
                             >
                               <SkipForward size={14} aria-hidden="true" />
                               <span>
@@ -1341,7 +1341,7 @@ export function MultiplayerRoomView({
                           type="button"
                           onClick={() => onHostForceSkip(room.currentRound)}
                           title="Host override: advance immediately without waiting on AFK players"
-                          className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-xs font-semibold text-amber-200 inline-flex items-center gap-1.5 transition cursor-pointer"
+                          className="px-3.5 py-2.5 rounded-sm bg-umber hover:bg-mahogany border border-ochre/45 text-xs font-semibold text-ochre inline-flex items-center gap-1.5 transition cursor-pointer"
                         >
                           <FastForward size={13} aria-hidden="true" />
                           <span>
@@ -1364,16 +1364,16 @@ export function MultiplayerRoomView({
               {room.mode === 'buzz-in' && room.phase === 'buzz-window' && (
                 <div
                   role="status"
-                  className={`rounded-xl px-4 py-3 border text-xs sm:text-sm font-semibold flex items-center justify-between ${
+                  className={`rounded-sm px-4 py-3 border text-xs sm:text-sm font-semibold flex items-center justify-between ${
                     room.buzzedPlayerId === myPlayerId
-                      ? 'bg-cyanNeon-500/15 border-cyanNeon-400/50 text-cyanNeon-200'
-                      : 'bg-amber-500/15 border-amber-400/40 text-amber-200'
+                      ? 'bg-umber border-terracotta text-cream'
+                      : 'bg-umber border-ochre text-ochre'
                   }`}
                 >
                   <span>
                     {room.buzzedPlayerId === myPlayerId
                       ? `You buzzed in! Submit your guess within ${room.buzzTimeSec}s.`
-                      : `${buzzedPlayerName} buzzed in first — waiting on their guess...`}
+                      : `${buzzedPlayerName} buzzed in first. Waiting on their guess...`}
                   </span>
                 </div>
               )}
@@ -1382,12 +1382,12 @@ export function MultiplayerRoomView({
               {feedback && feedback.roundIndex === room.currentRound && (
                 <div
                   role="status"
-                  className={`rounded-xl px-4 py-2.5 text-xs font-semibold border ${
+                  className={`rounded-sm px-4 py-2.5 text-xs font-semibold border ${
                     feedback.status === 'correct'
-                      ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-200'
+                      ? 'bg-sage/15 border-sage/50 text-sage'
                       : feedback.status === 'artist-match'
-                        ? 'bg-amber-500/15 border-amber-400/45 text-amber-200'
-                        : 'bg-rose-500/15 border-rose-400/45 text-rose-200'
+                        ? 'bg-ochre/15 border-ochre/50 text-ochre'
+                        : 'bg-rust/15 border-rust/50 text-rust'
                   }`}
                 >
                   {feedback.message}
@@ -1397,7 +1397,7 @@ export function MultiplayerRoomView({
               {/* Guess Area by Mode */}
               {room.mode === 'artist-blitz' ? (
                 <div className="flex flex-col gap-2">
-                  <div className="text-xs font-mono uppercase tracking-[0.12em] text-fuchsia-300">
+                  <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-ochre">
                     Pick the Artist
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="group" aria-label="Artist choices">
@@ -1407,7 +1407,7 @@ export function MultiplayerRoomView({
                         type="button"
                         disabled={!canCurrentPlayerGuess}
                         onClick={() => onSubmitArtistChoice(room.currentRound, idx)}
-                        className="min-h-[52px] px-4 py-3 rounded-xl bg-[#090B11] hover:bg-fuchsia-500/15 border border-white/[0.12] hover:border-fuchsia-400/55 text-left text-sm font-semibold text-white transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                        className="min-h-[52px] px-4 py-3 rounded-sm bg-espresso hover:bg-umber border border-bronze hover:border-terracotta text-left text-sm font-semibold text-cream transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                       >
                         {label}
                       </button>
@@ -1417,11 +1417,11 @@ export function MultiplayerRoomView({
               ) : room.mode === 'song-timeline' ? (
                 <div className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono uppercase tracking-[0.12em] text-amber-300">
+                    <span className="text-[11px] font-mono uppercase tracking-[0.12em] text-ochre">
                       Your Chronological Timeline ({(myPlayer?.timelineCards ?? []).length} cards)
                     </span>
                     {!canCurrentPlayerGuess && (
-                      <span className="text-xs font-mono text-cyanNeon-300">
+                      <span className="text-xs font-mono text-sand">
                         Choice Locked · Waiting on room...
                       </span>
                     )}
@@ -1440,18 +1440,18 @@ export function MultiplayerRoomView({
                           type="button"
                           disabled={!canCurrentPlayerGuess}
                           onClick={() => onSubmitTimelineSlot(room.currentRound, 0)}
-                          className="w-full py-2.5 px-4 rounded-xl border border-dashed border-cyanNeon-400/45 bg-cyanNeon-500/[0.08] hover:bg-cyanNeon-500/[0.2] text-xs font-mono font-bold text-cyanNeon-200 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="w-full py-2.5 px-4 rounded-sm border border-dashed border-terracotta/55 bg-espresso hover:bg-umber text-xs font-mono font-bold text-ochre transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           + Place {describeTimelineSlotLabel(slotsSource, 0)}
                         </button>
                         {cards.map((card, idx) => (
                           <div key={`${card.id}-${idx}`} className="flex flex-col gap-2">
-                            <div className="rounded-xl bg-[#090B11] border border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between gap-3">
+                            <div className="rounded-sm bg-espresso border border-brass-taupe px-3.5 py-2.5 flex items-center justify-between gap-3">
                               <div className="min-w-0">
-                                <div className="text-xs font-bold text-white truncate">{card.title}</div>
-                                <div className="text-[11px] text-slate-400 truncate">{card.artistName}</div>
+                                <div className="text-xs font-bold text-cream truncate">{card.title}</div>
+                                <div className="text-[11px] text-sand truncate">{card.artistName}</div>
                               </div>
-                              <span className="px-2.5 py-0.5 rounded-md bg-amber-400/15 border border-amber-400/40 font-mono text-xs font-bold text-amber-300 shrink-0">
+                              <span className="px-2.5 py-0.5 rounded-sm bg-umber border border-ochre/45 font-mono text-xs font-bold text-ochre shrink-0">
                                 {card.releaseYear}
                               </span>
                             </div>
@@ -1459,7 +1459,7 @@ export function MultiplayerRoomView({
                               type="button"
                               disabled={!canCurrentPlayerGuess}
                               onClick={() => onSubmitTimelineSlot(room.currentRound, idx + 1)}
-                              className="w-full py-2.5 px-4 rounded-xl border border-dashed border-cyanNeon-400/45 bg-cyanNeon-500/[0.08] hover:bg-cyanNeon-500/[0.2] text-xs font-mono font-bold text-cyanNeon-200 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                              className="w-full py-2.5 px-4 rounded-sm border border-dashed border-terracotta/55 bg-espresso hover:bg-umber text-xs font-mono font-bold text-ochre transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                               + Place {describeTimelineSlotLabel(slotsSource, idx + 1)}
                             </button>
@@ -1498,29 +1498,29 @@ export function MultiplayerRoomView({
 
           {room.phase === 'round-reveal' && room.revealedTrack && (
             <div className="flex flex-col gap-5">
-              <div className="flex flex-col sm:flex-row items-center gap-4 rounded-xl bg-[#090B11] border border-cyanNeon-400/30 p-4">
+              <div className="flex flex-col sm:flex-row items-center gap-4 rounded-sm bg-espresso border border-terracotta/45 p-4">
                 {room.revealedTrack.artworkUrl && (
                   <img
                     src={room.revealedTrack.artworkUrl}
                     alt={`${room.revealedTrack.title} cover art`}
-                    className="w-20 h-20 rounded-xl object-cover shrink-0 border border-white/10"
+                    className="w-20 h-20 rounded-sm object-cover shrink-0 border border-brass-taupe"
                   />
                 )}
                 <div className="flex-1 min-w-0 text-center sm:text-left">
                   <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-                    <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-cyanNeon-300">
+                    <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-ochre">
                       Round {room.currentRound + 1} Answer
                     </span>
                     {room.revealedTrack.releaseYear && (
-                      <span className="px-2 py-0.5 rounded-md bg-amber-400/15 border border-amber-400/40 font-mono text-xs font-bold text-amber-300">
+                      <span className="px-2 py-0.5 rounded-sm bg-umber border border-ochre/45 font-mono text-xs font-bold text-ochre">
                         {room.revealedTrack.releaseYear}
                       </span>
                     )}
                   </div>
-                  <h2 className="font-display text-xl font-bold text-white truncate mt-0.5">
+                  <h2 className="font-display text-xl font-normal text-cream truncate mt-0.5">
                     {room.revealedTrack.title}
                   </h2>
-                  <p className="text-sm text-slate-300 truncate">{room.revealedTrack.artistName}</p>
+                  <p className="text-sm text-sand truncate">{room.revealedTrack.artistName}</p>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
@@ -1528,7 +1528,7 @@ export function MultiplayerRoomView({
                     <button
                       type="button"
                       onClick={togglePlayback}
-                      className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3.5 py-2 rounded-sm bg-mahogany hover:bg-umber border border-bronze text-xs font-semibold text-cream inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       {effectiveIsPlaying ? (
                         <Pause size={14} aria-hidden="true" />
@@ -1543,7 +1543,7 @@ export function MultiplayerRoomView({
                       href={room.revealedTrack.appleMusicUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-cyanNeon-300 inline-flex items-center gap-1.5"
+                      className="px-3.5 py-2 rounded-sm bg-mahogany hover:bg-umber border border-bronze text-xs font-semibold text-ochre inline-flex items-center gap-1.5"
                     >
                       <span>Apple Music</span>
                       <ExternalLink size={13} aria-hidden="true" />
@@ -1553,14 +1553,14 @@ export function MultiplayerRoomView({
               </div>
 
               <div className="flex items-center justify-between gap-3">
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-sand">
                   Next round starts automatically when timer finishes.
                 </span>
                 {isHost && (
                   <button
                     type="button"
                     onClick={onNextRound}
-                    className="py-2.5 px-5 rounded-xl tactile-play-btn text-xs sm:text-sm font-bold text-[#061018] inline-flex items-center gap-1.5 cursor-pointer"
+                    className="py-2.5 px-5 rounded-sm bg-terracotta hover:bg-terracotta-warm text-xs sm:text-sm font-bold text-espresso inline-flex items-center gap-1.5 cursor-pointer transition analog-btn"
                   >
                     <span>
                       {room.currentRound + 1 >= room.totalRounds ? 'See Final Podium' : 'Next Round'}
@@ -1575,85 +1575,85 @@ export function MultiplayerRoomView({
           {room.phase === 'finished' && (
             <div className="flex flex-col gap-5">
               <div className="flex items-center gap-2.5">
-                <Trophy size={22} className="text-amber-300" aria-hidden="true" />
-                <h1 className="font-display text-2xl font-bold text-white">Final Standings</h1>
+                <Trophy size={22} className="text-ochre" aria-hidden="true" />
+                <h1 className="font-display text-2xl font-normal text-cream">Final Standings</h1>
               </div>
 
               {room.teamMode && (
                 <div className="grid grid-cols-2 gap-3">
                   <div
-                    className={`rounded-xl border p-3.5 flex items-center justify-between ${
+                    className={`rounded-sm border p-3.5 flex items-center justify-between ${
                       teamTotals.cyan >= teamTotals.amber
-                        ? 'bg-cyanNeon-500/15 border-cyanNeon-400/55'
-                        : 'bg-[#090B11] border-white/[0.08]'
+                        ? 'bg-umber border-terracotta'
+                        : 'bg-espresso border-brass-taupe'
                     }`}
                   >
                     <div>
-                      <div className="text-xs font-mono font-bold uppercase text-cyanNeon-300">
-                        Team Cyan
+                      <div className="text-xs font-mono font-bold uppercase text-terracotta-warm">
+                        Team Terracotta
                       </div>
                       {teamTotals.cyan > teamTotals.amber && (
-                        <div className="text-[10px] font-mono text-emerald-300 mt-0.5">
+                        <div className="text-[10px] font-mono text-sage mt-0.5">
                           WINNERS
                         </div>
                       )}
                     </div>
-                    <div className="font-mono text-lg font-extrabold text-white">
+                    <div className="font-mono text-lg font-extrabold text-cream">
                       {teamTotals.cyan} pts
                     </div>
                   </div>
                   <div
-                    className={`rounded-xl border p-3.5 flex items-center justify-between ${
+                    className={`rounded-sm border p-3.5 flex items-center justify-between ${
                       teamTotals.amber >= teamTotals.cyan
-                        ? 'bg-amber-400/15 border-amber-400/55'
-                        : 'bg-[#090B11] border-white/[0.08]'
+                        ? 'bg-umber border-ochre'
+                        : 'bg-espresso border-brass-taupe'
                     }`}
                   >
                     <div>
-                      <div className="text-xs font-mono font-bold uppercase text-amber-300">
-                        Team Amber
+                      <div className="text-xs font-mono font-bold uppercase text-ochre">
+                        Team Ochre
                       </div>
                       {teamTotals.amber > teamTotals.cyan && (
-                        <div className="text-[10px] font-mono text-emerald-300 mt-0.5">
+                        <div className="text-[10px] font-mono text-sage mt-0.5">
                           WINNERS
                         </div>
                       )}
                     </div>
-                    <div className="font-mono text-lg font-extrabold text-white">
+                    <div className="font-mono text-lg font-extrabold text-cream">
                       {teamTotals.amber} pts
                     </div>
                   </div>
                 </div>
               )}
 
-              <div className="overflow-x-auto rounded-xl border border-white/[0.08]">
+              <div className="overflow-x-auto rounded-sm border border-brass-taupe">
                 <table className="w-full text-left text-xs sm:text-sm">
                   <caption className="visually-hidden">Final multiplayer room standings</caption>
-                  <thead className="bg-[#090B11] text-slate-400 font-mono text-[11px] uppercase">
+                  <thead className="bg-espresso text-clay font-mono text-[11px] uppercase">
                     <tr>
                       <th scope="col" className="px-4 py-2.5">Rank</th>
                       <th scope="col" className="px-4 py-2.5">Player</th>
                       <th scope="col" className="px-4 py-2.5 text-right">Points</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/[0.06]">
+                  <tbody className="divide-y divide-brass-taupe/70">
                     {sortedPlayers.map((player, idx) => (
                       <tr
                         key={player.id}
-                        className={player.id === myPlayerId ? 'bg-cyanNeon-500/10' : ''}
+                        className={player.id === myPlayerId ? 'bg-umber' : ''}
                       >
-                        <td className="px-4 py-3 font-mono font-bold text-cyanNeon-300">
+                        <td className="px-4 py-3 font-mono font-bold text-terracotta-warm">
                           #{idx + 1}
                         </td>
-                        <td className="px-4 py-3 font-semibold text-white">
+                        <td className="px-4 py-3 font-semibold text-cream">
                           {player.name}
                           {player.id === myPlayerId && (
-                            <span className="ml-2 text-[10px] font-mono text-cyanNeon-300">
+                            <span className="ml-2 text-[10px] font-mono text-ochre">
                               (You)
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono font-bold text-white">
+                        <td className="px-4 py-3 text-right font-mono font-bold text-cream">
                           {player.score} pts
                         </td>
                       </tr>
@@ -1666,7 +1666,7 @@ export function MultiplayerRoomView({
                 <button
                   type="button"
                   onClick={onLeaveRoom}
-                  className="py-2.5 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer"
+                  className="py-2.5 px-4 rounded-sm bg-espresso hover:bg-umber border border-bronze text-xs font-semibold text-sand hover:text-cream cursor-pointer"
                 >
                   Back to Lobby
                 </button>
@@ -1674,7 +1674,7 @@ export function MultiplayerRoomView({
                   <button
                     type="button"
                     onClick={onPlayAgain}
-                    className="py-2.5 px-5 rounded-xl tactile-play-btn text-xs sm:text-sm font-bold text-[#061018] inline-flex items-center gap-1.5 cursor-pointer"
+                    className="py-2.5 px-5 rounded-sm bg-terracotta hover:bg-terracotta-warm text-xs sm:text-sm font-bold text-espresso inline-flex items-center gap-1.5 cursor-pointer transition analog-btn"
                   >
                     <RotateCcw size={15} aria-hidden="true" />
                     <span>Play Again (Keep Room)</span>
@@ -1688,31 +1688,31 @@ export function MultiplayerRoomView({
         {/* RIGHT SCOREBOARD ROSTER */}
         <aside
           aria-label="Room Players and Scores"
-          className="rounded-2xl bg-[#0E121C]/90 border border-white/[0.08] p-4 flex flex-col gap-3"
+          className="rounded-sm bg-mahogany border border-brass-taupe p-4 flex flex-col gap-3"
         >
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-slate-300 flex items-center gap-1.5">
-              <Users size={14} className="text-cyanNeon-400" aria-hidden="true" />
+          <div className="flex items-center justify-between pb-2 border-b border-brass-taupe">
+            <h2 className="text-[11px] font-mono font-bold uppercase tracking-[0.14em] text-sand flex items-center gap-1.5">
+              <Users size={14} className="text-ochre" aria-hidden="true" />
               <span>Players ({room.players.length})</span>
             </h2>
-            <Award size={14} className="text-cyanNeon-400" aria-hidden="true" />
+            <Award size={14} className="text-ochre" aria-hidden="true" />
           </div>
 
           {room.teamMode && (
             <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-lg bg-cyanNeon-500/10 border border-cyanNeon-400/35 px-2.5 py-2 flex items-center justify-between">
-                <span className="text-[10px] font-mono font-bold uppercase text-cyanNeon-300">
-                  Cyan
+              <div className="rounded-sm bg-espresso border border-terracotta/50 px-2.5 py-2 flex items-center justify-between">
+                <span className="text-[10px] font-mono font-bold uppercase text-terracotta-warm">
+                  Terracotta
                 </span>
-                <span className="font-mono text-xs font-extrabold text-white">
+                <span className="font-mono text-xs font-extrabold text-cream">
                   {teamTotals.cyan}
                 </span>
               </div>
-              <div className="rounded-lg bg-amber-400/10 border border-amber-400/35 px-2.5 py-2 flex items-center justify-between">
-                <span className="text-[10px] font-mono font-bold uppercase text-amber-300">
-                  Amber
+              <div className="rounded-sm bg-espresso border border-ochre/50 px-2.5 py-2 flex items-center justify-between">
+                <span className="text-[10px] font-mono font-bold uppercase text-ochre">
+                  Ochre
                 </span>
-                <span className="font-mono text-xs font-extrabold text-white">
+                <span className="font-mono text-xs font-extrabold text-cream">
                   {teamTotals.amber}
                 </span>
               </div>
@@ -1723,10 +1723,10 @@ export function MultiplayerRoomView({
             {sortedPlayers.map((player) => (
               <li
                 key={player.id}
-                className={`rounded-xl border px-3 py-2.5 flex flex-col gap-1.5 ${
+                className={`rounded-sm border px-3 py-2.5 flex flex-col gap-1.5 ${
                   player.id === myPlayerId
-                    ? 'bg-cyanNeon-500/[0.09] border-cyanNeon-400/35'
-                    : 'bg-[#090B11] border-white/[0.07]'
+                    ? 'bg-umber border-terracotta'
+                    : 'bg-espresso border-brass-taupe'
                 } ${!player.connected ? 'opacity-55' : ''}`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -1734,26 +1734,26 @@ export function MultiplayerRoomView({
                     {room.teamMode && (
                       <span
                         className={`w-2 h-2 rounded-full shrink-0 ${
-                          player.team === 'amber' ? 'bg-amber-400' : 'bg-cyanNeon-400'
+                          player.team === 'amber' ? 'bg-ochre' : 'bg-terracotta'
                         }`}
-                        title={player.team === 'amber' ? 'Team Amber' : 'Team Cyan'}
+                        title={player.team === 'amber' ? 'Team Ochre' : 'Team Terracotta'}
                       />
                     )}
                     {player.isHost && (
                       <Crown
                         size={13}
-                        className="text-amber-300 shrink-0"
+                        className="text-ochre shrink-0"
                         aria-label="Host"
                       />
                     )}
-                    <span className="text-xs font-semibold text-white truncate">
+                    <span className="text-xs font-semibold text-cream truncate">
                       {player.name}
                     </span>
                     {player.id === myPlayerId && (
-                      <span className="text-[10px] font-mono text-cyanNeon-300">(you)</span>
+                      <span className="text-[10px] font-mono text-ochre">(you)</span>
                     )}
                   </div>
-                  <span className="font-mono text-xs font-bold text-white shrink-0">
+                  <span className="font-mono text-xs font-bold text-cream shrink-0">
                     {player.score}
                   </span>
                 </div>
@@ -1764,7 +1764,7 @@ export function MultiplayerRoomView({
                     {player.roundPointsDelta !== 0 && (
                       <span
                         className={`font-mono text-[10px] font-bold ${
-                          player.roundPointsDelta > 0 ? 'text-emerald-300' : 'text-rose-300'
+                          player.roundPointsDelta > 0 ? 'text-sage' : 'text-rust'
                         }`}
                       >
                         {player.roundPointsDelta > 0
@@ -1782,7 +1782,7 @@ export function MultiplayerRoomView({
                               setConfirmKickId(null);
                               onKickPlayer(player.id);
                             }}
-                            className="px-2 py-0.5 rounded-md bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/50 text-[10px] font-semibold text-rose-200 cursor-pointer"
+                            className="px-2 py-0.5 rounded-sm bg-rust/20 hover:bg-rust/35 border border-rust/50 text-[10px] font-semibold text-cream cursor-pointer"
                           >
                             Kick
                           </button>
@@ -1790,7 +1790,7 @@ export function MultiplayerRoomView({
                             type="button"
                             aria-label={`Cancel kicking ${player.name}`}
                             onClick={() => setConfirmKickId(null)}
-                            className="px-1.5 py-0.5 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-[10px] text-slate-300 cursor-pointer"
+                            className="px-1.5 py-0.5 rounded-sm bg-mahogany hover:bg-umber text-[10px] text-sand cursor-pointer"
                           >
                             No
                           </button>
@@ -1801,7 +1801,7 @@ export function MultiplayerRoomView({
                           aria-label={`Kick ${player.name}`}
                           title={`Remove ${player.name} from room`}
                           onClick={() => setConfirmKickId(player.id)}
-                          className="p-1 rounded-md text-slate-400 hover:text-rose-300 hover:bg-rose-500/15 transition cursor-pointer"
+                          className="p-1 rounded-sm text-clay hover:text-rust hover:bg-rust/15 transition cursor-pointer"
                         >
                           <UserX size={13} aria-hidden="true" />
                         </button>
