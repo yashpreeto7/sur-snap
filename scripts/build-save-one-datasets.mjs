@@ -102,6 +102,17 @@ function extractItalicLinksFromTables(html, maxItems = 14) {
   return items;
 }
 
+function cleanMediaTitle(rawTitle) {
+  return String(rawTitle || '')
+    .replace(/\s*\((?:\d{4}\s+)?(?:video\s*game|film|movie|TV\s*series|anime|miniseries)\)\s*$/i, '')
+    .trim();
+}
+
+function hasMismatchedYear(text, expectedYear) {
+  const m = String(text || '').match(/\b(19\d{2}|20\d{2})\b/);
+  return Boolean(m && Number(m[1]) !== expectedYear);
+}
+
 async function buildGlobalMoviesDeck() {
   console.log('\n[Movies Global] Fetching Wikipedia YYYY_in_film...');
   const rawByYear = new Map();
@@ -112,7 +123,7 @@ async function buildGlobalMoviesDeck() {
       `https://en.wikipedia.org/w/api.php?action=parse&page=${year}_in_film&prop=text&format=json`,
     );
     const html = data?.parse?.text?.['*'] || '';
-    const extracted = extractItalicLinksFromTables(html, 12);
+    const extracted = extractItalicLinksFromTables(html, 16);
     rawByYear.set(year, extracted);
     for (const e of extracted) allPages.push(e.page);
     await sleep(80);
@@ -120,23 +131,42 @@ async function buildGlobalMoviesDeck() {
 
   const metaMap = await batchWikiThumbnailsAndDescriptions(allPages);
   const buckets = [];
+  const seenTitlesGlobal = new Set();
+
   for (const year of YEARS) {
     const candidates = rawByYear.get(year) || [];
     const withArt = [];
     const fallback = [];
     for (const c of candidates) {
       const info = metaMap.get(c.page) || metaMap.get(c.title.toLowerCase());
+      const desc = info?.description || '';
+      if (hasMismatchedYear(desc, year)) continue;
+      const cleanTitle = cleanMediaTitle(c.title);
+      const dedupeKey = cleanTitle.toLowerCase();
+      if (seenTitlesGlobal.has(dedupeKey)) continue;
+
       const item = {
         id: `mg-${year}-${c.page.slice(0, 48)}`,
-        title: c.title,
-        subtitle: info?.description ? info.description.slice(0, 48) : `${year} Film`,
+        title: cleanTitle,
+        subtitle: desc ? desc.slice(0, 48) : `${year} Film`,
         year,
         imageUrl: info?.imageUrl || '',
       };
-      if (item.imageUrl) withArt.push(item);
-      else fallback.push(item);
+      if (item.imageUrl) {
+        withArt.push(item);
+        seenTitlesGlobal.add(dedupeKey);
+      } else {
+        fallback.push(item);
+      }
     }
-    const items = [...withArt, ...fallback].slice(0, 8);
+    for (const f of fallback) {
+      if (withArt.length >= 8) break;
+      if (!seenTitlesGlobal.has(f.title.toLowerCase())) {
+        withArt.push(f);
+        seenTitlesGlobal.add(f.title.toLowerCase());
+      }
+    }
+    const items = withArt.slice(0, 8);
     if (items.length >= 4) buckets.push({ year, items });
   }
   console.log(`[Movies Global] Built ${buckets.length} years`);
@@ -193,79 +223,66 @@ async function buildBollywoodMoviesDeck() {
 }
 
 async function buildGamesDeck() {
-  console.log('\n[Video Games] Fetching Wikipedia YYYY_in_video_games...');
-  const rawByYear = new Map();
-  const allPages = [];
-
-  for (const year of YEARS) {
-    let html = '';
-    for (const suffix of ['in_video_games', 'in_video_gaming']) {
-      const data = await fetchJsonSafe(
-        `https://en.wikipedia.org/w/api.php?action=parse&page=${year}_${suffix}&prop=text&format=json`,
-      );
-      if (data?.parse?.text?.['*']) {
-        html = data.parse.text['*'];
-        break;
-      }
-    }
-    // Extract from tables excluding first 1 hardware/console/misc tables when >4 tables exist
-    const tables = [...html.matchAll(/<table[^>]*class="[^"]*wikitable[^"]*"[^>]*>([\s\S]*?)<\/table>/gi)];
-    const startIdx = tables.length >= 5 ? 2 : 0;
-    const picked = [];
-    const seen = new Set();
-    for (const t of tables.slice(startIdx)) {
-      // Skip tables specifically mentioning console/platform names only
-      const italicMatches = [...t[1].matchAll(/<i>\s*<a href="\/wiki\/([^"#:]+)"[^>]*>([^<]{2,80})<\/a>/gi)];
-      for (const m of italicMatches) {
-        const page = decodeURIComponent(m[1]).trim();
-        const title = m[2].replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
-        const lower = title.toLowerCase();
-        if (
-          !page ||
-          !title ||
-          seen.has(lower) ||
-          /^(magazine|famitsu|ign|gamespot|edge|electronic gaming|pc gamer|eurogamer|list of|the game awards)/i.test(title)
-        ) {
-          continue;
-        }
-        seen.add(lower);
-        picked.push({ page, title });
-        if (picked.length >= 14) break;
-      }
-      if (picked.length >= 14) break;
-    }
-    rawByYear.set(year, picked);
-    for (const e of picked) allPages.push(e.page);
-    await sleep(80);
-  }
-
-  const metaMap = await batchWikiThumbnailsAndDescriptions(allPages);
+  console.log('\n[Video Games] Fetching exact Category:YYYY video games via CirrusSearch...');
   const buckets = [];
+  const seenTitlesGlobal = new Set();
+
   for (const year of YEARS) {
-    const candidates = rawByYear.get(year) || [];
+    const q = `incategory:"${year} video games"`;
+    const url =
+      `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}` +
+      '&gsrnamespace=0&gsrlimit=20&prop=pageimages|description&pilicense=any&piprop=thumbnail&pithumbsize=400&format=json';
+    const data = await fetchJsonSafe(url);
+    const pages = Object.values(data?.query?.pages || {}).sort(
+      (a, b) => (a.index ?? 999) - (b.index ?? 999),
+    );
+
     const withArt = [];
     const fallback = [];
-    for (const c of candidates) {
-      const info = metaMap.get(c.page) || metaMap.get(c.title.toLowerCase());
-      const desc = info?.description || '';
-      // Ensure non-game magazine/person articles don't sneak in when description says otherwise
-      if (desc && /magazine|newspaper|film|album|person|company|publisher/i.test(desc) && !/video game/i.test(desc)) {
+    for (const p of pages) {
+      const rawTitle = String(p?.title || '').trim();
+      if (!rawTitle || /^(List of|Category:)/i.test(rawTitle)) continue;
+      const desc = String(p?.description || '');
+      if (hasMismatchedYear(desc, year)) continue;
+      if (desc && /film|album|magazine|person|company|console|arcade system/i.test(desc) && !/game/i.test(desc)) {
         continue;
       }
+
+      const title = cleanMediaTitle(rawTitle);
+      const dedupeKey = title.toLowerCase();
+      if (!title || seenTitlesGlobal.has(dedupeKey)) continue;
+
       const item = {
-        id: `vg-${year}-${c.page.slice(0, 48)}`,
-        title: c.title,
-        subtitle: desc ? desc.slice(0, 48) : `${year} Video Game`,
+        id: `vg-${year}-${rawTitle.replace(/\s+/g, '_').slice(0, 48)}`,
+        title,
+        subtitle: '',
         year,
-        imageUrl: info?.imageUrl || '',
+        imageUrl: p?.thumbnail?.source || '',
       };
-      if (item.imageUrl) withArt.push(item);
-      else fallback.push(item);
+      if (item.imageUrl) {
+        withArt.push(item);
+        seenTitlesGlobal.add(dedupeKey);
+      } else {
+        fallback.push(item);
+      }
+      if (withArt.length >= 8) break;
     }
-    const items = [...withArt, ...fallback].slice(0, 8);
-    if (items.length >= 4) buckets.push({ year, items });
+
+    for (const f of fallback) {
+      if (withArt.length >= 8) break;
+      const dk = f.title.toLowerCase();
+      if (!seenTitlesGlobal.has(dk)) {
+        withArt.push(f);
+        seenTitlesGlobal.add(dk);
+      }
+    }
+
+    if (withArt.length >= 4) {
+      buckets.push({ year, items: withArt.slice(0, 8) });
+    }
+    await sleep(100);
   }
-  console.log(`[Video Games] Built ${buckets.length} years`);
+  console.log(`[Video Games] Built ${buckets.length} exact-year years`);
   return buckets;
 }
 

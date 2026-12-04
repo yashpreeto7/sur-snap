@@ -701,10 +701,12 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
                       </div>
 
                       <div className="p-2.5 flex flex-col gap-0.5 flex-1 min-w-0">
-                        <h2 className="text-xs sm:text-sm font-bold text-cream leading-snug line-clamp-1">
+                        <h2 className="text-xs sm:text-sm font-bold text-cream leading-snug line-clamp-2">
                           {item.title}
                         </h2>
-                        <p className="text-[11px] text-sand truncate">{item.subtitle}</p>
+                        {Boolean(item.trackId) && (
+                          <p className="text-[11px] text-sand truncate">{item.subtitle}</p>
+                        )}
 
                         {hasPicked && (
                           <div className="mt-auto pt-1.5 flex flex-col gap-1">
@@ -906,7 +908,9 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
                     </div>
                     <div className="p-4 flex flex-col gap-1">
                       <h3 className="font-display text-xl text-cream">{side.title}</h3>
-                      <p className="text-xs text-sand">{side.subtitle}</p>
+                      {Boolean(side.trackId) && (
+                        <p className="text-xs text-sand">{side.subtitle}</p>
+                      )}
                       <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-mono uppercase text-terracotta-warm font-bold">
                         Save Champion <ArrowRight size={13} aria-hidden="true" />
                       </span>
@@ -961,7 +965,9 @@ export function SaveOneView({ audioEngine, onBackHome }: SaveOneViewProps) {
             <h2 className="font-display text-3xl font-normal text-cream mt-2">
               {champion.title}
             </h2>
-            <p className="text-sm text-sand mt-1">{champion.subtitle}</p>
+            {Boolean(champion.trackId) && (
+              <p className="text-sm text-sand mt-1">{champion.subtitle}</p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">

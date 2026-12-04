@@ -116,15 +116,32 @@ test('expanded 10k catalog keeps Punjabi locked at 845 and populates foreign-hit
   assert.equal(uniqueIds.size, TRACK_CATALOG.length);
 });
 
-test('Save One external JSON decks cover >= 35 years each with clean entries', async () => {
+test('Save One external JSON decks cover >= 35 years each with exact release years and unique entries', async () => {
   const dir = path.resolve(process.cwd(), 'src/data/save-one');
   for (const name of ['games', 'movies-global', 'movies-bollywood', 'tv-shows', 'anime']) {
     const raw = JSON.parse(await readFile(path.join(dir, `${name}.json`), 'utf8')) as Array<{
       year: number;
-      items: Array<{ id: string; title: string }>;
+      items: Array<{ id: string; title: string; subtitle: string; year: number }>;
     }>;
     assert.ok(raw.length >= 35, `Expected >=35 years for ${name}, got ${raw.length}`);
-    assert.ok(raw.every((b) => b.items.length >= 4 && Boolean(b.items[0]?.title)));
+    const seenIds = new Set<string>();
+    const seenTitles = new Set<string>();
+    for (const b of raw) {
+      assert.ok(b.items.length >= 4 && Boolean(b.items[0]?.title));
+      for (const it of b.items) {
+        assert.equal(seenIds.has(it.id), false, `Duplicate ID in ${name}: ${it.id}`);
+        seenIds.add(it.id);
+        if (name === 'games' || name === 'movies-global') {
+          const titleKey = it.title.toLowerCase();
+          assert.equal(seenTitles.has(titleKey), false, `Duplicate across years in ${name}: ${it.title}`);
+          seenTitles.add(titleKey);
+        }
+        const match = String(it.subtitle || '').match(/\b(19\d{2}|20\d{2})\b/);
+        if (match) {
+          assert.equal(Number(match[1]), b.year, `Year mismatch in ${name}: ${it.title} (${it.subtitle}) in ${b.year}`);
+        }
+      }
+    }
   }
 });
 
