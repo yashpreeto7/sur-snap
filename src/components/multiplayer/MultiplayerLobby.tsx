@@ -2,6 +2,8 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CalendarClock,
+  ChevronDown,
+  ChevronUp,
   Crown,
   Film,
   Flame,
@@ -13,6 +15,7 @@ import {
   Radio,
   RefreshCw,
   Scale,
+  SlidersHorizontal,
   Sparkles,
   Users,
   Zap,
@@ -33,6 +36,8 @@ import { PackMultiPicker } from './PackMultiPicker';
 
 interface MultiplayerLobbyProps {
   customPlaylists: CustomPlaylist[];
+  selectedPackIds: string[];
+  onChangePackIds: (nextPackIds: string[]) => void;
   initialCode?: string;
   initialNickname?: string;
   busy: boolean;
@@ -44,55 +49,65 @@ interface MultiplayerLobbyProps {
     customTracks?: RoomTrackInput[],
   ) => void;
   onJoinRoom: (code: string, nickname: string) => void;
+  onOpenImport?: () => void;
+  onManagePlaylist?: (playlistId: string) => void;
   onBackHome: () => void;
 }
 
 const MODE_OPTIONS: Array<{
   id: RoomMode;
+  group: 'music' | 'arcade';
   label: string;
   summary: string;
   icon: typeof Radio;
 }> = [
   {
     id: 'classic-sync',
+    group: 'music',
     label: 'Classic Sync',
     summary: 'Shared 0.1s -> 30s steps (60s safety limit, Vote Skip anytime). Faster solves score more.',
     icon: Radio,
   },
   {
     id: 'speed-race',
+    group: 'music',
     label: 'Speed Race',
-    summary: 'Same hidden track, 60s clock, play & skip at your own pace.',
+    summary: 'Same hidden track, 60s clock, play & skip snippets at your own pace.',
     icon: Zap,
   },
   {
     id: 'buzz-in',
+    group: 'music',
     label: 'Buzz-In',
-    summary: 'Hit Buzz first for 40s to answer! Miss costs -250 pts (can go negative); Vote Skip anytime.',
+    summary: 'Hit Buzz first to lock the mic and answer! Wrong buzz costs -250 pts.',
     icon: Sparkles,
   },
   {
     id: 'artist-blitz',
+    group: 'music',
     label: 'Artist Blitz',
     summary: 'Synced 3s->7s snippet with 4 artist choices! Fastest right tap scores up to 325 pts.',
     icon: Mic2,
   },
   {
     id: 'song-timeline',
+    group: 'music',
     label: 'Song Timeline',
-    summary: 'Place mystery songs in chronological release order against your shared Anchor year.',
+    summary: 'Place mystery songs in chronological release order against a shared anchor track.',
     icon: CalendarClock,
   },
   {
     id: 'scale-duel',
+    group: 'arcade',
     label: 'Scale Duel Live',
-    summary: 'Compare 249 world nations by Population, Area & Borders live. Fastest right pick scores up to 250 pts.',
+    summary: 'Compare 249 nations by Population, Area & Borders live. Fastest right pick wins up to 250 pts.',
     icon: Scale,
   },
   {
     id: 'emoji-movies',
+    group: 'arcade',
     label: 'Cinema Emoji Live',
-    summary: 'Decode Bollywood & Global movie emoji clues! Solve before the hint unlocks for up to 375 pts.',
+    summary: 'Decode Bollywood & Global movie emojis! Solve before the hint unlocks for up to 375 pts.',
     icon: Film,
   },
 ];
@@ -114,6 +129,8 @@ const EMOJI_DECK_OPTIONS: ReadonlyArray<{ id: 'all' | 'bollywood' | 'global'; la
 
 export function MultiplayerLobby({
   customPlaylists,
+  selectedPackIds,
+  onChangePackIds,
   initialCode = '',
   initialNickname = '',
   busy,
@@ -121,6 +138,8 @@ export function MultiplayerLobby({
   onClearError,
   onCreateRoom,
   onJoinRoom,
+  onOpenImport,
+  onManagePlaylist,
   onBackHome,
 }: MultiplayerLobbyProps) {
   const nicknameId = useId();
@@ -134,12 +153,14 @@ export function MultiplayerLobby({
   const nicknameInputRef = useRef<HTMLInputElement>(null);
   const codeInputRef = useRef<HTMLInputElement>(null);
 
+  const [activeTab, setActiveTab] = useState<'create' | 'join'>('create');
+  const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
+
   const [nickname, setNickname] = useState(initialNickname);
   const [nicknameError, setNicknameError] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState(initialCode.toUpperCase());
   const [joinCodeError, setJoinCodeError] = useState<string | null>(null);
   const [mode, setMode] = useState<RoomMode>('classic-sync');
-  const [packIds, setPackIds] = useState<string[]>(['all-india']);
   const [scaleDeck, setScaleDeck] = useState<'all' | 'population' | 'area' | 'borders'>('all');
   const [emojiEraDeck, setEmojiEraDeck] = useState<'all' | 'bollywood' | 'global'>('all');
   const [roundCount, setRoundCount] = useState<number>(10);
@@ -175,15 +196,11 @@ export function MultiplayerLobby({
           return;
         }
         const data = (await res.json()) as { preview?: RoomInvitePreview };
-        if (data.preview) {
-          setInviteLookup({
-            code: cleanInitialCode,
-            status: 'ready',
-            preview: data.preview,
-          });
-        } else {
-          setInviteLookup({ code: cleanInitialCode, status: 'missing' });
-        }
+        setInviteLookup(
+          data.preview
+            ? { code: cleanInitialCode, status: 'ready', preview: data.preview }
+            : { code: cleanInitialCode, status: 'missing' },
+        );
       })
       .catch(() => {
         if (!controller.signal.aborted) {
@@ -227,6 +244,16 @@ export function MultiplayerLobby({
     return () => controller.abort();
   }, [isInviteLanding]);
 
+  const validateNickname = (value: string): boolean => {
+    const clean = value.trim();
+    if (!clean) {
+      setNicknameError('Enter a nickname (1–20 characters) first.');
+      return false;
+    }
+    setNicknameError(null);
+    return true;
+  };
+
   const handleJoinPublicRoom = (code: string) => {
     if (busy) return;
     if (!validateNickname(nickname)) {
@@ -242,16 +269,6 @@ export function MultiplayerLobby({
     if (window.location.search.includes('room=')) {
       window.history.replaceState({}, '', window.location.pathname);
     }
-  };
-
-  const validateNickname = (value: string): boolean => {
-    const clean = value.trim();
-    if (!clean) {
-      setNicknameError('Enter a nickname (1–20 characters) first.');
-      return false;
-    }
-    setNicknameError(null);
-    return true;
   };
 
   const handleCreateSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -298,16 +315,16 @@ export function MultiplayerLobby({
       return;
     }
 
-    const packName = formatPackSelectionName(packIds, CATEGORIES, customPlaylists);
-    const customTracks = collectRoomCustomTracks(packIds, customPlaylists);
-    const primaryPackId = packIds.length === 1 ? packIds[0] : 'mix';
+    const packName = formatPackSelectionName(selectedPackIds, CATEGORIES, customPlaylists);
+    const customTracks = collectRoomCustomTracks(selectedPackIds, customPlaylists);
+    const primaryPackId = selectedPackIds.length === 1 ? selectedPackIds[0] : 'mix';
 
     onCreateRoom(
       nickname.trim(),
       {
         mode,
         packId: primaryPackId,
-        packIds,
+        packIds: selectedPackIds,
         packName,
         roundCount,
         stepTimerSec,
@@ -330,7 +347,7 @@ export function MultiplayerLobby({
 
     const cleanedCode = joinCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (cleanedCode.length < 4) {
-      setJoinCodeError('Enter the 4-character room code (e.g. SURS).');
+      setJoinCodeError('Enter the 4-character room code (e.g. MEHF).');
       codeInputRef.current?.focus();
       return;
     }
@@ -344,47 +361,36 @@ export function MultiplayerLobby({
     const preview = inviteResult?.preview;
 
     return (
-      <div className="w-full max-w-[540px] mx-auto py-4 flex flex-col gap-4">
-        <div>
-          <button
-            type="button"
-            onClick={onBackHome}
-            className="px-3 py-1.5 rounded-sm bg-mahogany hover:bg-umber border border-bronze text-xs font-mono uppercase tracking-wider text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <ArrowLeft size={14} aria-hidden="true" />
-            <span>Home</span>
-          </button>
-        </div>
+      <div className="w-full max-w-lg mx-auto py-4">
         <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (busy) return;
-            if (!validateNickname(nickname)) {
-              nicknameInputRef.current?.focus();
-              return;
-            }
-            onJoinRoom(cleanInitialCode, nickname.trim());
-          }}
-          aria-labelledby={joinHeadingId}
+          onSubmit={handleJoinSubmit}
           noValidate
-          className="rounded-sm bg-mahogany border border-bronze p-6 flex flex-col gap-5 shadow-[0_24px_48px_rgba(0,0,0,0.45)]"
+          className="rounded-sm bg-mahogany border border-brass-taupe p-6 sm:p-7 flex flex-col gap-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
         >
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="px-2.5 py-1 rounded-sm bg-espresso hover:bg-umber border border-bronze text-[11px] font-mono uppercase text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft size={13} aria-hidden="true" />
+              <span>Home</span>
+            </button>
+            <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-ochre inline-flex items-center gap-1.5">
+              <Crown size={13} aria-hidden="true" />
+              <span>Room Invite</span>
+            </span>
+            <span className="font-mono text-sm font-bold tracking-[0.2em] px-2.5 py-1 rounded-sm bg-espresso border border-bronze text-cream">
+              #{cleanInitialCode}
+            </span>
+          </div>
+
           <div>
-            <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-ochre mb-1.5">
-              <Crown size={14} className="text-ochre" aria-hidden="true" />
-              <span>
-                {preview
-                  ? `Invited by ${preview.hostName}`
-                  : inviteResult?.status === 'missing'
-                    ? 'Invite Unavailable'
-                    : 'Loading Room Invite...'}
-              </span>
-            </div>
-            <h1 id={joinHeadingId} className="font-display text-2xl font-normal text-cream">
-              {preview ? `Join ${preview.hostName}'s Room` : 'Join Live Room'}
+            <h1 className="font-display text-2xl sm:text-3xl font-normal text-cream">
+              {preview ? `Join ${preview.hostName}'s Live Room` : `Join Room ${cleanInitialCode}`}
             </h1>
             <p className="text-xs sm:text-sm text-sand mt-1">
-              Enter your nickname to step straight into the waiting room.
+              Pick a display nickname to jump straight into the waiting room.
             </p>
           </div>
 
@@ -392,16 +398,19 @@ export function MultiplayerLobby({
             <div className="rounded-sm bg-espresso border border-brass-taupe p-3.5 grid grid-cols-2 gap-3 text-xs">
               <div>
                 <div className="text-clay font-mono text-[10px] uppercase tracking-wider">Mode</div>
-                <div className="font-semibold text-cream mt-0.5">{modeLabel}</div>
+                <div className="font-semibold text-cream mt-0.5">
+                  {modeLabel}
+                  {preview.teamMode ? ' · 2 Teams' : ''}
+                </div>
               </div>
               <div>
                 <div className="text-clay font-mono text-[10px] uppercase tracking-wider">Pack</div>
-                <div className="font-semibold text-cream truncate mt-0.5">{preview.packName}</div>
+                <div className="font-semibold text-cream mt-0.5 truncate">{preview.packName}</div>
               </div>
               <div>
-                <div className="text-clay font-mono text-[10px] uppercase tracking-wider">Rounds &amp; Timer</div>
-                <div className="font-semibold text-cream font-mono mt-0.5">
-                  {preview.roundCount} rounds ·{' '}
+                <div className="text-clay font-mono text-[10px] uppercase tracking-wider">Rounds &amp; Speed</div>
+                <div className="font-semibold font-mono text-ochre mt-0.5">
+                  {preview.roundCount} ·{' '}
                   {preview.stepTimerSec === 0 ? 'Vote ∞' : `${preview.stepTimerSec}s`}
                 </div>
               </div>
@@ -419,7 +428,7 @@ export function MultiplayerLobby({
               role="alert"
               className="rounded-sm bg-ochre/10 border border-ochre/45 px-4 py-3 text-xs text-ochre"
             >
-              This invite room has ended or expired. Ask the host for a new link or host your own room.
+              This invite room has ended or expired. Ask the host for a new link or create your own room.
             </div>
           )}
 
@@ -506,76 +515,44 @@ export function MultiplayerLobby({
     );
   }
 
+  const activeModeObj = MODE_OPTIONS.find((m) => m.id === mode) ?? MODE_OPTIONS[0];
+  const ActiveModeIcon = activeModeObj.icon;
+  const isArcade = mode === 'scale-duel' || mode === 'emoji-movies';
+  const musicModes = MODE_OPTIONS.filter((m) => m.group === 'music');
+  const arcadeModes = MODE_OPTIONS.filter((m) => m.group === 'arcade');
+
+  const advancedSummary = [
+    stepTimerSec === 0 ? 'Vote ∞' : `${stepTimerSec}s timer`,
+    ...(mode === 'buzz-in' ? [`${buzzTimeSec}s buzz`] : []),
+    teamMode ? '2 Teams' : 'Free-for-All',
+    ...(!isArcade ? [snippetOrigin === 'hook' ? 'Hook ~14s' : 'Intro 0s'] : []),
+  ].join(' · ');
+
   return (
-    <div className="w-full max-w-[1040px] mx-auto py-2 flex flex-col gap-5">
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-3 mb-2">
-            <button
-              type="button"
-              onClick={onBackHome}
-              className="px-3 py-1.5 rounded-sm bg-mahogany hover:bg-umber border border-bronze text-xs font-mono uppercase tracking-wider text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <ArrowLeft size={14} aria-hidden="true" />
-              <span>Home</span>
-            </button>
-            <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-ochre">
-              <Users size={14} aria-hidden="true" />
-              <span>Live Multiplayer Rooms</span>
-            </div>
-          </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-normal tracking-tight text-cream">
-            Play Mehfil Live with Friends
-          </h1>
-          <p className="text-xs sm:text-sm text-sand mt-1">
-            Private invite rooms, zero login needed. Host chooses any Indian mix or custom imported playlist.
-          </p>
-        </div>
-      </div>
-
-      {/* Shared Nickname Field */}
-      <div className="rounded-sm bg-mahogany border border-brass-taupe p-4 sm:p-5">
-        <div className="flex flex-col gap-1.5 max-w-md">
-          <label htmlFor={nicknameId} className="text-xs font-semibold text-sand">
-            Your Nickname <span aria-hidden="true" className="text-terracotta">*</span>
-          </label>
-          <input
-            ref={nicknameInputRef}
-            id={nicknameId}
-            name="nickname"
-            type="text"
-            required
-            maxLength={20}
-            autoComplete="nickname"
-            autoCorrect="off"
-            autoCapitalize="words"
-            enterKeyHint="next"
-            value={nickname}
-            aria-invalid={nicknameError ? 'true' : undefined}
-            aria-describedby={nicknameError ? `${nicknameHelpId} ${nicknameErrId}` : nicknameHelpId}
-            onChange={(e) => {
-              setNickname(e.target.value);
-              if (nicknameError) setNicknameError(null);
-              if (errorMessage) onClearError();
-            }}
-            onBlur={() => {
-              if (nickname.length > 0) validateNickname(nickname);
-            }}
-            placeholder="e.g. Yashpreet"
-            className="w-full px-3.5 py-2.5 min-h-[44px] rounded-sm bg-espresso border border-bronze focus:border-terracotta focus:outline-none text-sm text-cream placeholder:text-clay transition"
-          />
-          <span id={nicknameHelpId} className="text-[11px] text-clay">
-            Up to 20 characters shown on the room scoreboard.
-          </span>
-          {nicknameError && (
-            <p id={nicknameErrId} role="alert" className="text-xs text-rust font-medium mt-0.5">
-              {nicknameError}
+    <div className="w-full max-w-3xl mx-auto py-2 flex flex-col gap-5">
+      {/* Compact Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="px-3 py-1.5 rounded-sm bg-mahogany hover:bg-umber border border-bronze text-xs font-mono uppercase tracking-wider text-sand hover:text-cream inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <ArrowLeft size={14} aria-hidden="true" />
+            <span>Home</span>
+          </button>
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-normal tracking-tight text-cream">
+              Live Party Rooms
+            </h1>
+            <p className="text-xs text-sand">
+              Play songs, custom playlists, or arcade trivia live with friends.
             </p>
-          )}
+          </div>
         </div>
       </div>
 
+      {/* Error Alert Banner */}
       {errorMessage && (
         <div
           role="alert"
@@ -592,467 +569,489 @@ export function MultiplayerLobby({
         </div>
       )}
 
-      {/* Two Cards: Create vs Join */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-5 items-start">
-        {/* CREATE ROOM */}
+      {/* Nickname + Mode Tabs Card */}
+      <div className="rounded-sm bg-mahogany border border-brass-taupe p-4 sm:p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="flex flex-col gap-1.5 flex-1">
+          <label htmlFor={nicknameId} className="text-xs font-semibold text-sand">
+            Your Nickname <span aria-hidden="true" className="text-terracotta">*</span>
+          </label>
+          <input
+            ref={nicknameInputRef}
+            id={nicknameId}
+            name="nickname"
+            type="text"
+            required
+            maxLength={20}
+            autoComplete="nickname"
+            autoCorrect="off"
+            autoCapitalize="words"
+            value={nickname}
+            aria-invalid={nicknameError ? 'true' : undefined}
+            aria-describedby={nicknameError ? nicknameErrId : undefined}
+            onChange={(e) => {
+              setNickname(e.target.value);
+              if (nicknameError) setNicknameError(null);
+              if (errorMessage) onClearError();
+            }}
+            placeholder="Enter display name (e.g. Yash)"
+            className="w-full px-3.5 py-2.5 min-h-[44px] rounded-sm bg-espresso border border-bronze focus:border-terracotta focus:outline-none text-sm text-cream placeholder:text-clay transition"
+          />
+          {nicknameError && (
+            <p id={nicknameErrId} role="alert" className="text-xs text-rust font-medium">
+              {nicknameError}
+            </p>
+          )}
+        </div>
+
+        {/* Clean 2-Tab Switcher */}
+        <div
+          role="tablist"
+          aria-label="Live rooms action"
+          className="grid grid-cols-2 gap-1.5 p-1 rounded-sm bg-espresso border border-brass-taupe shrink-0"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'create'}
+            onClick={() => setActiveTab('create')}
+            className={`px-4 py-2 rounded-sm text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              activeTab === 'create'
+                ? 'bg-terracotta text-espresso'
+                : 'text-sand hover:text-cream'
+            }`}
+          >
+            <PlusCircle size={14} aria-hidden="true" />
+            <span>Create Room</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'join'}
+            onClick={() => setActiveTab('join')}
+            className={`px-4 py-2 rounded-sm text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              activeTab === 'join'
+                ? 'bg-terracotta text-espresso'
+                : 'text-sand hover:text-cream'
+            }`}
+          >
+            <Users size={14} aria-hidden="true" />
+            <span>
+              Join Room{publicRooms.length > 0 ? ` (${publicRooms.length})` : ''}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* TAB 1: CREATE ROOM (Focused 3-Step Builder + Collapsible Advanced) */}
+      {activeTab === 'create' ? (
         <form
           onSubmit={handleCreateSubmit}
           aria-labelledby={createHeadingId}
           noValidate
-          className="rounded-sm bg-mahogany border border-brass-taupe p-5 flex flex-col gap-5 shadow-[0_20px_44px_rgba(0,0,0,0.35)]"
+          className="rounded-sm bg-mahogany border border-brass-taupe p-5 sm:p-6 flex flex-col gap-5 shadow-[0_20px_44px_rgba(0,0,0,0.35)]"
         >
           <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-brass-taupe">
-            <h2 id={createHeadingId} className="font-display text-lg font-normal text-cream flex items-center gap-2">
-              <PlusCircle size={17} className="text-terracotta" aria-hidden="true" />
-              <span>Create a Private Room</span>
+            <h2 id={createHeadingId} className="font-display text-lg font-normal text-cream">
+              1. Pick a Game Mode
             </h2>
             <span className="text-[10px] font-mono uppercase tracking-wider text-ochre bg-espresso border border-ochre/35 px-2 py-0.5 rounded-sm">
-              Host Controls
+              Zero Login
             </span>
           </div>
 
-          {/* Game Mode Radio Fieldset */}
-          <fieldset className="flex flex-col gap-2">
-            <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1.5">
-              Game Mode
-            </legend>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {MODE_OPTIONS.map((opt) => {
-                const Icon = opt.icon;
-                const checked = mode === opt.id;
-                const radioId = `mp-mode-${opt.id}`;
-                return (
-                  <label
-                    key={opt.id}
-                    htmlFor={radioId}
-                    className={`rounded-sm border p-3 cursor-pointer transition flex flex-col gap-1.5 focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
-                      checked
-                        ? 'bg-umber border-terracotta text-cream'
-                        : 'bg-espresso border-brass-taupe text-sand hover:border-bronze hover:text-cream'
-                    }`}
-                  >
-                    <input
-                      id={radioId}
-                      type="radio"
-                      name="roomMode"
-                      value={opt.id}
-                      checked={checked}
-                      onChange={() => setMode(opt.id)}
-                      className="visually-hidden"
-                    />
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold flex items-center gap-1.5">
-                        <Icon
-                          size={14}
-                          className={checked ? 'text-terracotta-warm' : 'text-clay'}
-                          aria-hidden="true"
-                        />
-                        <span>{opt.label}</span>
-                      </span>
-                      <span
+          {/* Grouped Mode Pills */}
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
+                Music Modes
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {musicModes.map((opt) => {
+                  const Icon = opt.icon;
+                  const active = mode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setMode(opt.id)}
+                      className={`px-3 py-2 rounded-sm border text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                        active
+                          ? 'bg-umber border-terracotta text-cream'
+                          : 'bg-espresso border-brass-taupe text-sand hover:border-bronze hover:text-cream'
+                      }`}
+                    >
+                      <Icon
+                        size={14}
+                        className={active ? 'text-terracotta-warm' : 'text-clay'}
                         aria-hidden="true"
-                        className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
-                          checked ? 'border-terracotta bg-terracotta' : 'border-bronze'
-                        }`}
-                      >
-                        {checked && <span className="w-1.5 h-1.5 rounded-full bg-espresso" />}
-                      </span>
-                    </div>
-                    <span className="text-[11px] leading-snug text-clay">{opt.summary}</span>
-                  </label>
-                );
-              })}
+                      />
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </fieldset>
 
-          {/* Song Pack or Arcade Deck Select */}
-          <div className="grid grid-cols-1 sm:grid-cols-[1.4fr_1fr] gap-4 items-start">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
+                Arcade Modes (No Audio Needed)
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {arcadeModes.map((opt) => {
+                  const Icon = opt.icon;
+                  const active = mode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setMode(opt.id)}
+                      className={`px-3 py-2 rounded-sm border text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                        active
+                          ? 'bg-umber border-ochre text-cream'
+                          : 'bg-espresso border-brass-taupe text-sand hover:border-bronze hover:text-cream'
+                      }`}
+                    >
+                      <Icon
+                        size={14}
+                        className={active ? 'text-ochre' : 'text-clay'}
+                        aria-hidden="true"
+                      />
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="rounded-sm bg-espresso/80 border border-brass-taupe px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-sand">
+              <ActiveModeIcon size={15} className="text-terracotta-warm shrink-0" aria-hidden="true" />
+              <span>{activeModeObj.summary}</span>
+            </div>
+          </div>
+
+          {/* Step 2: Pack / Custom Playlist or Arcade Deck */}
+          <div className="flex flex-col gap-2">
+            <h3 className="font-display text-lg font-normal text-cream">
+              {isArcade ? '2. Pick Your Deck' : '2. Choose Songs or Custom Playlist'}
+            </h3>
+
             {mode === 'scale-duel' ? (
-              <fieldset className="flex flex-col gap-1.5">
-                <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
-                  World Stat Deck
-                </legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {SCALE_DECK_OPTIONS.map((opt) => {
-                    const checked = scaleDeck === opt.id;
-                    return (
-                      <label
-                        key={opt.id}
-                        className={`min-h-[42px] px-2.5 rounded-sm border flex items-center justify-center text-xs font-semibold cursor-pointer transition ${
-                          checked
-                            ? 'bg-umber border-terracotta text-cream'
-                            : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="scaleDeck"
-                          checked={checked}
-                          onChange={() => setScaleDeck(opt.id)}
-                          className="visually-hidden"
-                        />
-                        <span>{opt.label}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {SCALE_DECK_OPTIONS.map((opt) => {
+                  const checked = scaleDeck === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setScaleDeck(opt.id)}
+                      className={`min-h-[42px] px-3 rounded-sm border text-xs font-semibold cursor-pointer transition ${
+                        checked
+                          ? 'bg-umber border-terracotta text-cream'
+                          : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             ) : mode === 'emoji-movies' ? (
-              <fieldset className="flex flex-col gap-1.5">
-                <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
-                  Cinema Deck
-                </legend>
-                <div className="grid grid-cols-3 gap-2">
-                  {EMOJI_DECK_OPTIONS.map((opt) => {
-                    const checked = emojiEraDeck === opt.id;
-                    return (
-                      <label
-                        key={opt.id}
-                        className={`min-h-[42px] px-2 rounded-sm border flex items-center justify-center text-xs font-semibold cursor-pointer transition ${
-                          checked
-                            ? 'bg-umber border-terracotta text-cream'
-                            : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="emojiEraDeck"
-                          checked={checked}
-                          onChange={() => setEmojiEraDeck(opt.id)}
-                          className="visually-hidden"
-                        />
-                        <span>{opt.label}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
+              <div className="grid grid-cols-3 gap-2">
+                {EMOJI_DECK_OPTIONS.map((opt) => {
+                  const checked = emojiEraDeck === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setEmojiEraDeck(opt.id)}
+                      className={`min-h-[42px] px-3 rounded-sm border text-xs font-semibold cursor-pointer transition ${
+                        checked
+                          ? 'bg-umber border-terracotta text-cream'
+                          : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             ) : (
               <PackMultiPicker
                 categories={CATEGORIES}
                 packCounts={BUILTIN_PACK_COUNTS}
                 customPlaylists={customPlaylists}
-                selectedPackIds={packIds}
-                onChange={(nextIds) => setPackIds(nextIds)}
+                selectedPackIds={selectedPackIds}
+                onChange={(nextIds) => onChangePackIds(nextIds)}
+                onOpenImport={onOpenImport}
+                onManagePlaylist={onManagePlaylist}
               />
             )}
-
-            {/* Rounds Radio Fieldset */}
-            <fieldset className="flex flex-col gap-1.5">
-              <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
-                Rounds
-              </legend>
-              <div className="grid grid-cols-3 gap-2">
-                {ROUND_OPTIONS.map((count) => {
-                  const checked = roundCount === count;
-                  const radioId = `mp-rounds-${count}`;
-                  return (
-                    <label
-                      key={count}
-                      htmlFor={radioId}
-                      className={`min-h-[44px] rounded-sm border flex items-center justify-center text-xs font-mono font-bold cursor-pointer transition focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
-                        checked
-                          ? 'bg-umber border-terracotta text-cream'
-                          : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
-                      }`}
-                    >
-                      <input
-                        id={radioId}
-                        type="radio"
-                        name="roundCount"
-                        value={count}
-                        checked={checked}
-                        onChange={() => setRoundCount(count)}
-                        className="visually-hidden"
-                      />
-                      <span>{count}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
           </div>
 
-          {/* Next Skip / Round Timer & Buzz Time Settings */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-            <fieldset className="flex flex-col gap-1.5">
-              <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
-                {mode === 'speed-race' ? 'Round Timer' : 'Auto-Skip Timer'}
-              </legend>
-              <div className="grid grid-cols-4 gap-2">
-                {STEP_TIMER_PRESETS.map((sec) => {
-                  const checked = stepTimerSec === sec;
-                  const radioId = `mp-step-timer-${sec}`;
-                  return (
-                    <label
-                      key={sec}
-                      htmlFor={radioId}
-                      className={`min-h-[42px] px-1.5 rounded-sm border flex items-center justify-center text-[11px] font-mono font-bold cursor-pointer transition focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
-                        checked
-                          ? 'bg-umber border-terracotta text-cream'
-                          : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
-                      }`}
-                    >
-                      <input
-                        id={radioId}
-                        type="radio"
-                        name="stepTimerSec"
-                        value={sec}
-                        checked={checked}
-                        onChange={() => setStepTimerSec(sec)}
-                        className="visually-hidden"
-                      />
-                      <span>{sec === 0 ? 'Vote ∞' : `${sec}s`}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+          {/* Step 3: Essential Options + Advanced Toggle */}
+          <div className="flex flex-col gap-3">
+            <h3 className="font-display text-lg font-normal text-cream">3. Match Basics</h3>
 
-            {mode === 'buzz-in' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
               <fieldset className="flex flex-col gap-1.5">
-                <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
-                  Buzz Guess Time
+                <legend className="text-[10px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
+                  Rounds
                 </legend>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {BUZZ_TIME_PRESETS.map((sec) => {
-                    const checked = buzzTimeSec === sec;
-                    const radioId = `mp-buzz-time-${sec}`;
+                <div className="grid grid-cols-3 gap-2">
+                  {ROUND_OPTIONS.map((count) => {
+                    const checked = roundCount === count;
                     return (
-                      <label
-                        key={sec}
-                        htmlFor={radioId}
-                        className={`min-h-[42px] rounded-sm border flex items-center justify-center text-[11px] font-mono font-bold cursor-pointer transition focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
+                      <button
+                        key={count}
+                        type="button"
+                        onClick={() => setRoundCount(count)}
+                        className={`min-h-[40px] rounded-sm border text-xs font-mono font-bold cursor-pointer transition ${
                           checked
-                            ? 'bg-umber border-ochre text-ochre'
+                            ? 'bg-umber border-terracotta text-cream'
                             : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
                         }`}
                       >
-                        <input
-                          id={radioId}
-                          type="radio"
-                          name="buzzTimeSec"
-                          value={sec}
-                          checked={checked}
-                          onChange={() => setBuzzTimeSec(sec)}
-                          className="visually-hidden"
-                        />
-                        <span>{sec}s</span>
-                      </label>
+                        {count}
+                      </button>
                     );
                   })}
                 </div>
               </fieldset>
-            )}
-          </div>
 
-          {/* Match Format: Team Mode + Snippet Start (Intro vs Hook) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-            <fieldset className="flex flex-col gap-1.5">
-              <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
-                Match Format
-              </legend>
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { val: false, label: 'Free-for-All' },
-                  { val: true, label: '2 Teams' },
-                ].map((opt) => {
-                  const checked = teamMode === opt.val;
-                  const teamRadioId = `mp-team-mode-${opt.val ? 'teams' : 'ffa'}`;
-                  return (
-                    <label
-                      key={teamRadioId}
-                      htmlFor={teamRadioId}
-                      className={`min-h-[42px] px-2.5 rounded-sm border flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer transition focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
-                        checked
-                          ? 'bg-umber border-terracotta text-cream'
-                          : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
-                      }`}
-                    >
-                      <input
-                        id={teamRadioId}
-                        type="radio"
-                        name="teamMode"
-                        checked={checked}
-                        onChange={() => setTeamMode(opt.val)}
-                        className="visually-hidden"
-                      />
-                      <Users size={13} aria-hidden="true" />
-                      <span>{opt.label}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            {mode !== 'scale-duel' && mode !== 'emoji-movies' && (
               <fieldset className="flex flex-col gap-1.5">
-                <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
-                  Audio Start
+                <legend className="text-[10px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
+                  Privacy
                 </legend>
                 <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { val: 'intro', label: 'Intro (0s)' },
-                      { val: 'hook', label: 'Hook (~14s)' },
-                    ] as const
-                  ).map((opt) => {
-                    const checked = snippetOrigin === opt.val;
-                    const origId = `mp-origin-${opt.val}`;
+                  {[
+                    { val: false, label: 'Private Invite', icon: Lock },
+                    { val: true, label: 'Public Lobby', icon: Globe },
+                  ].map((opt) => {
+                    const Icon = opt.icon;
+                    const checked = isPublic === opt.val;
                     return (
-                      <label
-                        key={origId}
-                        htmlFor={origId}
-                        className={`min-h-[42px] px-2.5 rounded-sm border flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer transition focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => setIsPublic(opt.val)}
+                        className={`min-h-[40px] px-2.5 rounded-sm border text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
                           checked
-                            ? 'bg-umber border-ochre text-ochre'
+                            ? 'bg-umber border-terracotta text-cream'
                             : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
                         }`}
                       >
-                        <input
-                          id={origId}
-                          type="radio"
-                          name="snippetOrigin"
-                          checked={checked}
-                          onChange={() => setSnippetOrigin(opt.val)}
-                          className="visually-hidden"
-                        />
-                        {opt.val === 'hook' && <Flame size={13} aria-hidden="true" />}
+                        <Icon size={13} aria-hidden="true" />
                         <span>{opt.label}</span>
-                      </label>
+                      </button>
                     );
                   })}
                 </div>
               </fieldset>
-            )}
-          </div>
-
-          {/* Room Visibility */}
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="text-[11px] font-mono uppercase tracking-[0.14em] text-clay mb-1">
-              Room Visibility
-            </legend>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {[
-                {
-                  val: false,
-                  title: 'Private (Invite Only)',
-                  desc: 'Only friends with your code or link can join.',
-                },
-                {
-                  val: true,
-                  title: 'Public Room',
-                  desc: 'Listed in Open Public Rooms while waiting in lobby.',
-                },
-              ].map((opt) => {
-                const checked = isPublic === opt.val;
-                const visId = `mp-vis-${opt.val ? 'public' : 'private'}`;
-                return (
-                  <label
-                    key={visId}
-                    htmlFor={visId}
-                    className={`rounded-sm border p-3 cursor-pointer transition flex items-start gap-2.5 focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
-                      checked
-                        ? 'bg-umber border-terracotta text-cream'
-                        : 'bg-espresso border-brass-taupe text-sand hover:border-bronze hover:text-cream'
-                    }`}
-                  >
-                    <input
-                      id={visId}
-                      type="radio"
-                      name="roomVisibility"
-                      checked={checked}
-                      onChange={() => setIsPublic(opt.val)}
-                      className="visually-hidden"
-                    />
-                    <span className={`mt-0.5 shrink-0 ${checked ? 'text-ochre' : 'text-clay'}`} aria-hidden="true">
-                      {opt.val ? <Globe size={15} /> : <Lock size={15} />}
-                    </span>
-                    <span className="flex flex-col gap-0.5 min-w-0">
-                      <span className="text-xs font-bold">{opt.title}</span>
-                      <span className="text-[11px] text-clay leading-snug">{opt.desc}</span>
-                    </span>
-                  </label>
-                );
-              })}
             </div>
-          </fieldset>
+
+            {/* Collapsible Advanced Match Rules */}
+            <div className="rounded-sm bg-espresso/60 border border-brass-taupe">
+              <button
+                type="button"
+                aria-expanded={showAdvanced}
+                onClick={() => setShowAdvanced((prev) => !prev)}
+                className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-sand hover:text-cream cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2 font-semibold">
+                  <SlidersHorizontal size={13} className="text-ochre" aria-hidden="true" />
+                  <span>Advanced Match Rules</span>
+                  <span className="font-mono text-[11px] font-normal text-clay">
+                    ({advancedSummary})
+                  </span>
+                </span>
+                {showAdvanced ? (
+                  <ChevronUp size={15} aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={15} aria-hidden="true" />
+                )}
+              </button>
+
+              {showAdvanced && (
+                <div className="px-3.5 pb-3.5 pt-2 border-t border-brass-taupe/60 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
+                      {mode === 'speed-race' ? 'Round Timer' : 'Auto-Skip Timer'}
+                    </span>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {STEP_TIMER_PRESETS.map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => setStepTimerSec(sec)}
+                          className={`min-h-[36px] rounded-sm border text-[11px] font-mono font-bold cursor-pointer transition ${
+                            stepTimerSec === sec
+                              ? 'bg-umber border-terracotta text-cream'
+                              : 'bg-mahogany border-brass-taupe text-sand hover:text-cream'
+                          }`}
+                        >
+                          {sec === 0 ? 'Vote ∞' : `${sec}s`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {mode === 'buzz-in' && (
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
+                        Buzz Guess Window
+                      </span>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {BUZZ_TIME_PRESETS.map((sec) => (
+                          <button
+                            key={sec}
+                            type="button"
+                            onClick={() => setBuzzTimeSec(sec)}
+                            className={`min-h-[36px] rounded-sm border text-[11px] font-mono font-bold cursor-pointer transition ${
+                              buzzTimeSec === sec
+                                ? 'bg-umber border-ochre text-ochre'
+                                : 'bg-mahogany border-brass-taupe text-sand hover:text-cream'
+                            }`}
+                          >
+                            {sec}s
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
+                      Teams
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {[
+                        { val: false, label: 'Free-for-All' },
+                        { val: true, label: '2 Teams' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          onClick={() => setTeamMode(opt.val)}
+                          className={`min-h-[36px] rounded-sm border text-xs font-semibold cursor-pointer transition ${
+                            teamMode === opt.val
+                              ? 'bg-umber border-terracotta text-cream'
+                              : 'bg-mahogany border-brass-taupe text-sand hover:text-cream'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {!isArcade && (
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
+                        Audio Start
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(
+                          [
+                            { val: 'intro', label: 'Intro (0s)' },
+                            { val: 'hook', label: 'Hook (~14s)' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() => setSnippetOrigin(opt.val)}
+                            className={`min-h-[36px] rounded-sm border text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition ${
+                              snippetOrigin === opt.val
+                                ? 'bg-umber border-ochre text-ochre'
+                                : 'bg-mahogany border-brass-taupe text-sand hover:text-cream'
+                            }`}
+                          >
+                            {opt.val === 'hook' && <Flame size={12} aria-hidden="true" />}
+                            <span>{opt.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
 
           <button
             type="submit"
             disabled={busy}
-            className="w-full py-3 px-5 rounded-sm bg-terracotta hover:bg-terracotta-warm text-espresso text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition analog-btn disabled:opacity-60"
+            className="w-full py-3.5 px-5 rounded-sm bg-terracotta hover:bg-terracotta-warm text-espresso text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition analog-btn disabled:opacity-60"
           >
             <Headphones size={17} aria-hidden="true" />
-            <span>{busy ? 'Creating Room...' : 'Create Room'}</span>
+            <span>{busy ? 'Creating Room...' : 'Create Live Room'}</span>
           </button>
         </form>
-
-        {/* JOIN BY CODE + OPEN PUBLIC ROOMS */}
-        <div className="flex flex-col gap-5">
+      ) : (
+        /* TAB 2: JOIN BY CODE + OPEN PUBLIC ROOMS */
+        <div className="flex flex-col gap-4">
           <form
             onSubmit={handleJoinSubmit}
             aria-labelledby={joinHeadingId}
             noValidate
-            className="rounded-sm bg-mahogany border border-brass-taupe p-5 flex flex-col gap-4 shadow-[0_20px_44px_rgba(0,0,0,0.35)]"
+            className="rounded-sm bg-mahogany border border-brass-taupe p-5 sm:p-6 flex flex-col gap-4 shadow-[0_20px_44px_rgba(0,0,0,0.35)]"
           >
             <div>
               <h2 id={joinHeadingId} className="font-display text-lg font-normal text-cream flex items-center gap-2">
                 <Users size={17} className="text-terracotta" aria-hidden="true" />
-                <span>Join with Code</span>
+                <span>Join with Room Code</span>
               </h2>
               <p className="text-xs text-sand mt-1">
-                Got a 4-letter code or invite link from a friend? Enter it below.
+                Enter the 4-letter code shared by the room host.
               </p>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor={roomCodeId} className="text-xs font-semibold text-sand">
-                Room Code <span aria-hidden="true" className="text-terracotta">*</span>
-              </label>
-              <input
-                ref={codeInputRef}
-                id={roomCodeId}
-                name="roomCode"
-                type="text"
-                required
-                maxLength={6}
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                enterKeyHint="go"
-                value={joinCode}
-                aria-invalid={joinCodeError ? 'true' : undefined}
-                aria-describedby={joinCodeError ? roomCodeErrId : undefined}
-                onChange={(e) => {
-                  setJoinCode(e.target.value.toUpperCase());
-                  if (joinCodeError) setJoinCodeError(null);
-                  if (errorMessage) onClearError();
-                }}
-                placeholder="MEHF"
-                className="w-full px-4 py-3 min-h-[48px] rounded-sm bg-espresso border border-bronze focus:border-terracotta focus:outline-none font-mono text-lg font-bold tracking-[0.25em] uppercase text-cream placeholder:text-clay transition"
-              />
-              {joinCodeError && (
-                <p id={roomCodeErrId} role="alert" className="text-xs text-rust font-medium">
-                  {joinCodeError}
-                </p>
-              )}
-            </div>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="flex-1 flex flex-col gap-1">
+                <input
+                  ref={codeInputRef}
+                  id={roomCodeId}
+                  name="roomCode"
+                  type="text"
+                  required
+                  maxLength={6}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  enterKeyHint="go"
+                  value={joinCode}
+                  aria-label="Room Code"
+                  aria-invalid={joinCodeError ? 'true' : undefined}
+                  aria-describedby={joinCodeError ? roomCodeErrId : undefined}
+                  onChange={(e) => {
+                    setJoinCode(e.target.value.toUpperCase());
+                    if (joinCodeError) setJoinCodeError(null);
+                    if (errorMessage) onClearError();
+                  }}
+                  placeholder="MEHF"
+                  className="w-full px-4 py-3 min-h-[48px] rounded-sm bg-espresso border border-bronze focus:border-terracotta focus:outline-none font-mono text-lg font-bold tracking-[0.25em] uppercase text-cream placeholder:text-clay transition"
+                />
+                {joinCodeError && (
+                  <p id={roomCodeErrId} role="alert" className="text-xs text-rust font-medium">
+                    {joinCodeError}
+                  </p>
+                )}
+              </div>
 
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full py-3 px-5 rounded-sm bg-umber hover:bg-espresso border border-bronze hover:border-terracotta text-sm font-bold text-cream transition analog-btn flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-            >
-              <span>{busy ? 'Joining...' : 'Join Room'}</span>
-            </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="sm:w-44 py-3 px-5 min-h-[48px] rounded-sm bg-terracotta hover:bg-terracotta-warm text-sm font-bold text-espresso transition analog-btn flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                <span>{busy ? 'Joining...' : 'Join Room'}</span>
+              </button>
+            </div>
           </form>
 
-          {/* OPEN PUBLIC ROOMS BROWSER */}
           <section
             aria-label="Open Public Rooms"
-            className="rounded-sm bg-mahogany border border-brass-taupe p-5 flex flex-col gap-3 shadow-[0_20px_44px_rgba(0,0,0,0.35)]"
+            className="rounded-sm bg-mahogany border border-brass-taupe p-5 sm:p-6 flex flex-col gap-3 shadow-[0_20px_44px_rgba(0,0,0,0.35)]"
           >
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-brass-taupe">
               <h2 className="font-display text-base font-normal text-cream flex items-center gap-2">
@@ -1080,7 +1079,7 @@ export function MultiplayerLobby({
 
             {publicRooms.length === 0 ? (
               <p className="text-xs text-clay py-2">
-                No public lobbies open right now. Create a Public Room to let anyone join.
+                No public lobbies open right now. Switch to Create Room and choose Public Lobby to start one.
               </p>
             ) : (
               <ul className="flex flex-col gap-2">
@@ -1117,7 +1116,7 @@ export function MultiplayerLobby({
                         type="button"
                         disabled={busy}
                         onClick={() => handleJoinPublicRoom(r.code)}
-                        className="px-3 py-1.5 min-h-[36px] rounded-sm bg-terracotta hover:bg-terracotta-warm text-espresso text-xs font-bold shrink-0 transition analog-btn cursor-pointer disabled:opacity-50"
+                        className="px-3.5 py-1.5 min-h-[36px] rounded-sm bg-terracotta hover:bg-terracotta-warm text-espresso text-xs font-bold shrink-0 transition analog-btn cursor-pointer disabled:opacity-50"
                       >
                         Join
                       </button>
@@ -1128,7 +1127,7 @@ export function MultiplayerLobby({
             )}
           </section>
         </div>
-      </div>
+      )}
     </div>
   );
 }

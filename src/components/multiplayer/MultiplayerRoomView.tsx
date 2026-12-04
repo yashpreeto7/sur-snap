@@ -4,6 +4,8 @@ import {
   Award,
   BellRing,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Crown,
   ExternalLink,
@@ -22,6 +24,7 @@ import {
   Scale,
   Search,
   SkipForward,
+  SlidersHorizontal,
   Trophy,
   UserX,
   Users,
@@ -91,6 +94,8 @@ interface MultiplayerRoomViewProps {
   onNextRound: () => void;
   onPlayAgain: () => void;
   onLeaveRoom: () => void;
+  onOpenImport?: () => void;
+  onManagePlaylist?: (playlistId: string) => void;
 }
 
 const EMOJI_MOVIES_CATALOG = emojiMoviesRaw as EmojiMoviePuzzle[];
@@ -289,6 +294,8 @@ export function MultiplayerRoomView({
   onNextRound,
   onPlayAgain,
   onLeaveRoom,
+  onOpenImport,
+  onManagePlaylist,
 }: MultiplayerRoomViewProps) {
   const myPlayer = useMemo(
     () => room.players.find((p) => p.id === myPlayerId) ?? null,
@@ -339,6 +346,7 @@ export function MultiplayerRoomView({
     roundKey: '',
     text: '',
   });
+  const [showLobbyAdvanced, setShowLobbyAdvanced] = useState(false);
   const isArcadeMode = room.mode === 'scale-duel' || room.mode === 'emoji-movies';
   const activeEmojiKey = `${room.currentRound}:${room.emojiRound?.id ?? ''}`;
   const emojiInput = emojiDraft.roundKey === activeEmojiKey ? emojiDraft.text : '';
@@ -707,7 +715,8 @@ export function MultiplayerRoomView({
 
               {isHost ? (
                 <div className="flex flex-col gap-3 rounded-sm bg-espresso border border-brass-taupe p-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {/* Essential Settings Row: Mode, Rounds, Visibility */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="lobby-mode" className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
                         Mode
@@ -790,62 +799,45 @@ export function MultiplayerRoomView({
                     </div>
 
                     <div className="flex flex-col gap-1.5">
-                      <label htmlFor="lobby-step-timer" className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
-                        {room.mode === 'speed-race' ? 'Round Timer' : 'Skip Timer'}
-                      </label>
-                      <select
-                        id="lobby-step-timer"
-                        value={room.stepTimerSec}
-                        onChange={(e) =>
-                          onUpdateSettings({
-                            mode: room.mode,
-                            packId: room.packId,
-                            packIds: roomPackIds,
-                            packName: room.packName,
-                            roundCount: room.roundCount,
-                            stepTimerSec: Number(e.target.value),
-                            buzzTimeSec: room.buzzTimeSec,
-                          })
-                        }
-                        className="px-3 py-2 rounded-sm bg-mahogany border border-bronze focus:border-terracotta focus:outline-none text-xs text-cream"
-                      >
-                        {STEP_TIMER_PRESETS.map((sec) => (
-                          <option key={sec} value={sec}>
-                            {sec === 0 ? 'Vote Only (∞)' : `${sec}s`}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {room.mode === 'buzz-in' && (
-                      <div className="flex flex-col gap-1.5">
-                        <label htmlFor="lobby-buzz-time" className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
-                          Buzz Time
-                        </label>
-                        <select
-                          id="lobby-buzz-time"
-                          value={room.buzzTimeSec}
-                          onChange={(e) =>
-                            onUpdateSettings({
-                              mode: room.mode,
-                              packId: room.packId,
-                              packIds: roomPackIds,
-                              packName: room.packName,
-                              roundCount: room.roundCount,
-                              stepTimerSec: room.stepTimerSec,
-                              buzzTimeSec: Number(e.target.value),
-                            })
-                          }
-                          className="px-3 py-2 rounded-sm bg-mahogany border border-bronze focus:border-terracotta focus:outline-none text-xs text-cream"
-                        >
-                          {BUZZ_TIME_PRESETS.map((sec) => (
-                            <option key={sec} value={sec}>
-                              {sec}s
-                            </option>
-                          ))}
-                        </select>
+                      <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
+                        Privacy
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {[
+                          { value: false, label: 'Private', icon: Lock },
+                          { value: true, label: 'Public', icon: Globe },
+                        ].map((opt) => {
+                          const Icon = opt.icon;
+                          const checked = room.isPublic === opt.value;
+                          return (
+                            <button
+                              key={opt.label}
+                              type="button"
+                              onClick={() =>
+                                onUpdateSettings({
+                                  mode: room.mode,
+                                  packId: room.packId,
+                                  packIds: roomPackIds,
+                                  packName: room.packName,
+                                  roundCount: room.roundCount,
+                                  stepTimerSec: room.stepTimerSec,
+                                  buzzTimeSec: room.buzzTimeSec,
+                                  isPublic: opt.value,
+                                })
+                              }
+                              className={`py-2 px-2 rounded-sm border text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition ${
+                                checked
+                                  ? 'bg-umber border-terracotta text-cream'
+                                  : 'bg-mahogany border-bronze text-sand hover:text-cream'
+                              }`}
+                            >
+                              <Icon size={12} aria-hidden="true" />
+                              <span>{opt.label}</span>
+                            </button>
+                          );
+                        })}
                       </div>
-                    )}
+                    </div>
                   </div>
 
                   {room.mode === 'scale-duel' ? (
@@ -925,41 +917,81 @@ export function MultiplayerRoomView({
                       customPlaylists={customPlaylists}
                       selectedPackIds={roomPackIds}
                       onChange={handleLobbyPackChange}
+                      onOpenImport={onOpenImport}
+                      onManagePlaylist={onManagePlaylist}
                     />
                   )}
 
-                  <fieldset className="flex flex-wrap items-center justify-between gap-3 rounded-sm bg-mahogany border border-brass-taupe px-3 py-2.5">
-                    <legend className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay px-1">
-                      Room Visibility
-                    </legend>
-                    <p className="text-[11px] text-sand">
-                      {room.isPublic
-                        ? 'Listed in Open Public Rooms so any player can join.'
-                        : 'Hidden from public browser; friends join by link or code.'}
-                    </p>
-                    <div className="flex items-center gap-2">
-                      {[
-                        { value: false, label: 'Private' },
-                        { value: true, label: 'Public' },
-                      ].map((opt) => {
-                        const checked = room.isPublic === opt.value;
-                        const visId = `lobby-vis-${opt.value ? 'public' : 'private'}`;
-                        return (
-                          <label
-                            key={visId}
-                            htmlFor={visId}
-                            className={`px-3 py-1.5 min-h-[36px] rounded-sm border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition focus-within:outline-2 focus-within:outline-terracotta focus-within:outline-offset-2 ${
-                              checked
-                                ? 'bg-umber border-terracotta text-cream'
-                                : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
-                            }`}
+                  {/* Collapsible Advanced Match Rules */}
+                  <div className="rounded-sm bg-mahogany/70 border border-brass-taupe">
+                    <button
+                      type="button"
+                      aria-expanded={showLobbyAdvanced}
+                      onClick={() => setShowLobbyAdvanced((prev) => !prev)}
+                      className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs text-sand hover:text-cream cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2 font-semibold">
+                        <SlidersHorizontal size={13} className="text-ochre" aria-hidden="true" />
+                        <span>Advanced Match Rules</span>
+                        <span className="font-mono text-[11px] font-normal text-clay">
+                          (
+                          {[
+                            room.stepTimerSec === 0 ? 'Vote ∞' : `${room.stepTimerSec}s timer`,
+                            ...(room.mode === 'buzz-in' ? [`${room.buzzTimeSec}s buzz`] : []),
+                            room.teamMode ? '2 Teams' : 'Free-for-All',
+                            ...(!isArcadeMode
+                              ? [room.snippetOrigin === 'hook' ? 'Hook ~14s' : 'Intro 0s']
+                              : []),
+                          ].join(' · ')}
+                          )
+                        </span>
+                      </span>
+                      {showLobbyAdvanced ? (
+                        <ChevronUp size={14} aria-hidden="true" />
+                      ) : (
+                        <ChevronDown size={14} aria-hidden="true" />
+                      )}
+                    </button>
+
+                    {showLobbyAdvanced && (
+                      <div className="px-3 pb-3 pt-2 border-t border-brass-taupe/60 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="flex flex-col gap-1.5">
+                          <label htmlFor="lobby-step-timer" className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
+                            {room.mode === 'speed-race' ? 'Round Timer' : 'Skip Timer'}
+                          </label>
+                          <select
+                            id="lobby-step-timer"
+                            value={room.stepTimerSec}
+                            onChange={(e) =>
+                              onUpdateSettings({
+                                mode: room.mode,
+                                packId: room.packId,
+                                packIds: roomPackIds,
+                                packName: room.packName,
+                                roundCount: room.roundCount,
+                                stepTimerSec: Number(e.target.value),
+                                buzzTimeSec: room.buzzTimeSec,
+                              })
+                            }
+                            className="px-3 py-2 rounded-sm bg-espresso border border-bronze focus:border-terracotta focus:outline-none text-xs text-cream"
                           >
-                            <input
-                              id={visId}
-                              type="radio"
-                              name="lobbyVisibility"
-                              checked={checked}
-                              onChange={() =>
+                            {STEP_TIMER_PRESETS.map((sec) => (
+                              <option key={sec} value={sec}>
+                                {sec === 0 ? 'Vote Only (∞)' : `${sec}s`}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {room.mode === 'buzz-in' && (
+                          <div className="flex flex-col gap-1.5">
+                            <label htmlFor="lobby-buzz-time" className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
+                              Buzz Time
+                            </label>
+                            <select
+                              id="lobby-buzz-time"
+                              value={room.buzzTimeSec}
+                              onChange={(e) =>
                                 onUpdateSettings({
                                   mode: room.mode,
                                   packId: room.packId,
@@ -967,52 +999,33 @@ export function MultiplayerRoomView({
                                   packName: room.packName,
                                   roundCount: room.roundCount,
                                   stepTimerSec: room.stepTimerSec,
-                                  buzzTimeSec: room.buzzTimeSec,
-                                  isPublic: opt.value,
+                                  buzzTimeSec: Number(e.target.value),
                                 })
                               }
-                              className="visually-hidden"
-                            />
-                            {opt.value ? (
-                              <Globe size={12} aria-hidden="true" />
-                            ) : (
-                              <Lock size={12} aria-hidden="true" />
-                            )}
-                            <span>{opt.label}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <fieldset className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-mahogany border border-brass-taupe px-3 py-2.5">
-                      <legend className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay px-1">
-                        Teams
-                      </legend>
-                      <div className="flex items-center gap-2">
-                        {[
-                          { val: false, label: 'Free-for-All' },
-                          { val: true, label: '2 Teams' },
-                        ].map((opt) => {
-                          const checked = room.teamMode === opt.val;
-                          const tid = `lobby-team-${opt.val ? 'yes' : 'no'}`;
-                          return (
-                            <label
-                              key={tid}
-                              htmlFor={tid}
-                              className={`px-3 py-1.5 rounded-sm border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
-                                checked
-                                  ? 'bg-umber border-terracotta text-cream'
-                                  : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
-                              }`}
+                              className="px-3 py-2 rounded-sm bg-espresso border border-bronze focus:border-terracotta focus:outline-none text-xs text-cream"
                             >
-                              <input
-                                id={tid}
-                                type="radio"
-                                name="lobbyTeamMode"
-                                checked={checked}
-                                onChange={() =>
+                              {BUZZ_TIME_PRESETS.map((sec) => (
+                                <option key={sec} value={sec}>
+                                  {sec}s
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+
+                        <div className="flex flex-col gap-1.5">
+                          <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
+                            Teams
+                          </span>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {[
+                              { val: false, label: 'Free-for-All' },
+                              { val: true, label: '2 Teams' },
+                            ].map((opt) => (
+                              <button
+                                key={opt.label}
+                                type="button"
+                                onClick={() =>
                                   onUpdateSettings({
                                     mode: room.mode,
                                     packId: room.packId,
@@ -1024,45 +1037,34 @@ export function MultiplayerRoomView({
                                     teamMode: opt.val,
                                   })
                                 }
-                                className="visually-hidden"
-                              />
-                              <span>{opt.label}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-
-                    {!isArcadeMode && (
-                      <fieldset className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-mahogany border border-brass-taupe px-3 py-2.5">
-                        <legend className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay px-1">
-                          Audio Start
-                        </legend>
-                        <div className="flex items-center gap-2">
-                          {(
-                            [
-                              { val: 'intro', label: 'Intro (0s)' },
-                              { val: 'hook', label: 'Hook (~14s)' },
-                            ] as const
-                          ).map((opt) => {
-                            const checked = room.snippetOrigin === opt.val;
-                            const oid = `lobby-origin-${opt.val}`;
-                            return (
-                              <label
-                                key={oid}
-                                htmlFor={oid}
-                                className={`px-3 py-1.5 rounded-sm border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
-                                  checked
-                                    ? 'bg-umber border-ochre text-ochre'
+                                className={`px-3 py-1.5 rounded-sm border text-xs font-semibold cursor-pointer transition ${
+                                  room.teamMode === opt.val
+                                    ? 'bg-umber border-terracotta text-cream'
                                     : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
                                 }`}
                               >
-                                <input
-                                  id={oid}
-                                  type="radio"
-                                  name="lobbyOrigin"
-                                  checked={checked}
-                                  onChange={() =>
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {!isArcadeMode && (
+                          <div className="flex flex-col gap-1.5">
+                            <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-clay">
+                              Audio Start
+                            </span>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {(
+                                [
+                                  { val: 'intro', label: 'Intro (0s)' },
+                                  { val: 'hook', label: 'Hook (~14s)' },
+                                ] as const
+                              ).map((opt) => (
+                                <button
+                                  key={opt.val}
+                                  type="button"
+                                  onClick={() =>
                                     onUpdateSettings({
                                       mode: room.mode,
                                       packId: room.packId,
@@ -1074,14 +1076,19 @@ export function MultiplayerRoomView({
                                       snippetOrigin: opt.val as SnippetOrigin,
                                     })
                                   }
-                                  className="visually-hidden"
-                                />
-                                <span>{opt.label}</span>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </fieldset>
+                                  className={`px-3 py-1.5 rounded-sm border text-xs font-semibold cursor-pointer transition ${
+                                    room.snippetOrigin === opt.val
+                                      ? 'bg-umber border-ochre text-ochre'
+                                      : 'bg-espresso border-brass-taupe text-sand hover:text-cream'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>

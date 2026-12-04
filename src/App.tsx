@@ -79,6 +79,7 @@ import type {
 } from './types/multiplayer';
 import { dedupeTracksByTitleAndArtist, evaluateGuess } from './utils/matching';
 import {
+  collectRoomCustomTracks,
   formatPackSelectionName,
   isBuiltinPackId,
   normalizePackIds,
@@ -823,6 +824,35 @@ export function App() {
     }
   };
 
+  const syncHostCustomPackIfActive = (
+    packIdsToApply: string[],
+    nextPlaylists: CustomPlaylist[],
+  ) => {
+    if (
+      appMode !== 'multiplayer' ||
+      !mpRoom ||
+      mpRoom.phase !== 'lobby' ||
+      !mpRoom.players.some((p) => p.id === mpPlayerId && p.isHost)
+    ) {
+      return;
+    }
+    const nextPackName = formatPackSelectionName(packIdsToApply, CATEGORIES, nextPlaylists);
+    const customTracks = collectRoomCustomTracks(packIdsToApply, nextPlaylists);
+    const primaryPackId = packIdsToApply.length === 1 ? packIdsToApply[0] : 'mix';
+    getMpClient().updateSettings(
+      {
+        mode: mpRoom.mode,
+        packId: primaryPackId,
+        packIds: packIdsToApply,
+        packName: nextPackName,
+        roundCount: mpRoom.roundCount,
+        stepTimerSec: mpRoom.stepTimerSec,
+        buzzTimeSec: mpRoom.buzzTimeSec,
+      },
+      customTracks,
+    );
+  };
+
   const handleImportedPlaylist = (
     playlist: CustomPlaylist,
     mergeIntoId: string | null,
@@ -833,6 +863,9 @@ export function App() {
       setImportNotice(
         `Created "${playlist.name}" with ${playlist.tracks.length} tracks.`,
       );
+      const roomCustomId = playlist.id.startsWith('custom:') ? playlist.id : `custom:${playlist.id}`;
+      setMpCreatePackIds([roomCustomId]);
+      syncHostCustomPackIfActive([roomCustomId], nextList);
       void applyPackSelection([playlist.id], nextList);
       return;
     }
@@ -863,6 +896,9 @@ export function App() {
         ? `Added ${addedCount} new songs into "${mergedPackName}" (${totalCount} total).`
         : `All songs from that link were already inside "${mergedPackName}".`,
     );
+    const mergedRoomId = mergeIntoId.startsWith('custom:') ? mergeIntoId : `custom:${mergeIntoId}`;
+    setMpCreatePackIds([mergedRoomId]);
+    syncHostCustomPackIfActive([mergedRoomId], nextList);
     void applyPackSelection([mergeIntoId], nextList);
   };
 
@@ -898,6 +934,10 @@ export function App() {
     );
     queuesRef.current = {};
     setCustomPlaylists(nextList);
+
+    if (mpRoom && mpRoom.packIds.some((id) => id === updated.id || id === `custom:${updated.id}`)) {
+      syncHostCustomPackIfActive(mpRoom.packIds, nextList);
+    }
 
     const activePool = getActiveCustomTracks(updated);
     const mutedCount = updated.tracks.length - activePool.length;
@@ -964,6 +1004,7 @@ export function App() {
   }, [appMode, handleSkip, handleTogglePlay, helpOpen, importOpen, manageTargetPack]);
 
   const [activeHomeGroup, setActiveHomeGroup] = useState<NavGroupId>('home');
+  const [mpCreatePackIds, setMpCreatePackIds] = useState<string[]>(['all-india']);
 
   const switchAppMode = (nextMode: AppMode, presetPackIds?: string[]) => {
     setMobileSidebarOpen(false);
@@ -1588,10 +1629,17 @@ export function App() {
                 onNextRound={() => getMpClient().nextRound()}
                 onPlayAgain={() => getMpClient().playAgain()}
                 onLeaveRoom={handleMpLeaveRoom}
+                onOpenImport={() => {
+                  setImportTargetId(null);
+                  setImportOpen(true);
+                }}
+                onManagePlaylist={openManagePack}
               />
             ) : (
               <MultiplayerLobby
                 customPlaylists={customPlaylists}
+                selectedPackIds={mpCreatePackIds}
+                onChangePackIds={setMpCreatePackIds}
                 initialCode={initialRoomParam}
                 initialNickname={savedMpSession?.nickname ?? ''}
                 busy={mpBusy}
@@ -1599,6 +1647,11 @@ export function App() {
                 onClearError={() => setMpError(null)}
                 onCreateRoom={handleMpCreateRoom}
                 onJoinRoom={handleMpJoinRoom}
+                onOpenImport={() => {
+                  setImportTargetId(null);
+                  setImportOpen(true);
+                }}
+                onManagePlaylist={openManagePack}
                 onBackHome={() => switchAppMode('home')}
               />
             )
